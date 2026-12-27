@@ -1,0 +1,193 @@
+# Let themes set the colors of menus, new tab page shortcuts, and every state of the address bar. Menus have an outline
+
+--- a/chrome/browser/themes/browser_theme_pack.cc
++++ b/chrome/browser/themes/browser_theme_pack.cc
+@@ -107,7 +107,7 @@
+ // changed default theme assets, if you need themes to recreate their generated
+ // images (which are cached), if you changed how missing values are
+ // generated, or if you changed any constants.
+-const int kThemePackVersion = 106001;
++const int kThemePackVersion = 106002;
+ 
+ // IDs that are in the DataPack won't clash with the positive integer
+ // uint16_t. kHeaderID should always have the maximum value because we want the
+@@ -248,12 +248,20 @@
+         {"frame_inactive", TP::COLOR_FRAME_INACTIVE},
+         {"frame_incognito", TP::COLOR_FRAME_ACTIVE_INCOGNITO},
+         {"frame_incognito_inactive", TP::COLOR_FRAME_INACTIVE_INCOGNITO},
++        {"menu_background", TP::COLOR_MENU_BACKGROUND},
+         {"ntp_background", TP::COLOR_NTP_BACKGROUND},
+         {"ntp_header", TP::COLOR_NTP_HEADER},
+         {"ntp_link", TP::COLOR_NTP_LINK},
++        {"ntp_shortcut_background", TP::COLOR_NTP_SHORTCUT_BACKGROUND},
+         {"ntp_text", TP::COLOR_NTP_TEXT},
+         {"omnibox_background", TP::COLOR_OMNIBOX_BACKGROUND},
++        {"omnibox_focus_outline", TP::COLOR_OMNIBOX_FOCUS_OUTLINE},
++        {"omnibox_hover_background", TP::COLOR_OMNIBOX_HOVER_BACKGROUND},
++        {"omnibox_hover_outline", TP::COLOR_OMNIBOX_HOVER_OUTLINE},
++        {"omnibox_idle_background", TP::COLOR_OMNIBOX_IDLE_BACKGROUND},
++        {"omnibox_idle_outline", TP::COLOR_OMNIBOX_IDLE_OUTLINE},
+         {"omnibox_text", TP::COLOR_OMNIBOX_TEXT},
++        {"popup_outline", TP::COLOR_POPUP_OUTLINE},
+         {"tab_background_text", TP::COLOR_TAB_FOREGROUND_INACTIVE_FRAME_ACTIVE},
+         {"tab_background_text_inactive",
+          TP::COLOR_TAB_FOREGROUND_INACTIVE_FRAME_INACTIVE},
+--- a/chrome/browser/themes/custom_theme_supplier.cc
++++ b/chrome/browser/themes/custom_theme_supplier.cc
+@@ -172,14 +172,23 @@
+       {TP::COLOR_CONTROL_BUTTON_BACKGROUND, kColorCaptionButtonBackground},
+       {TP::COLOR_FRAME_ACTIVE, ui::kColorFrameActive},
+       {TP::COLOR_FRAME_INACTIVE, ui::kColorFrameInactive},
++      {TP::COLOR_MENU_BACKGROUND, ui::kColorMenuBackground},
+       {TP::COLOR_NTP_BACKGROUND, kColorNewTabPageBackground},
+       {TP::COLOR_NTP_HEADER, kColorNewTabPageHeader},
+       {TP::COLOR_NTP_LINK, kColorNewTabPageLink},
+       {TP::COLOR_NTP_LOGO, kColorNewTabPageLogo},
+       {TP::COLOR_NTP_SECTION_BORDER, kColorNewTabPageSectionBorder},
++      {TP::COLOR_NTP_SHORTCUT_BACKGROUND,
++       kColorNewTabPageMostVisitedTileBackground},
+       {TP::COLOR_NTP_TEXT, kColorNewTabPageText},
+       {TP::COLOR_OMNIBOX_TEXT, kColorOmniboxText},
+       {TP::COLOR_OMNIBOX_BACKGROUND, kColorOmniboxResultsBackground},
++      {TP::COLOR_OMNIBOX_FOCUS_OUTLINE, kColorLocationBarOutlineFocused},
++      {TP::COLOR_OMNIBOX_HOVER_BACKGROUND, kColorLocationBarBackgroundHovered},
++      {TP::COLOR_OMNIBOX_HOVER_OUTLINE, kColorLocationBarOutlineHovered},
++      {TP::COLOR_OMNIBOX_IDLE_BACKGROUND, kColorLocationBarBackground},
++      {TP::COLOR_OMNIBOX_IDLE_OUTLINE, kColorLocationBarOutline},
++      {TP::COLOR_POPUP_OUTLINE, ui::kColorBubbleBorder},
+       {TP::COLOR_TAB_BACKGROUND_INACTIVE_FRAME_ACTIVE,
+        kColorTabBackgroundInactiveFrameActive},
+       {TP::COLOR_TAB_BACKGROUND_INACTIVE_FRAME_INACTIVE,
+@@ -211,6 +220,29 @@
+     }
+   }
+ 
++  // Without hover colors, the address bar doesn't change on hover.
++  if (GetColor(TP::COLOR_OMNIBOX_IDLE_BACKGROUND, &color) &&
++      !GetColor(TP::COLOR_OMNIBOX_HOVER_BACKGROUND, &color)) {
++    mixer[kColorLocationBarBackgroundHovered] = {kColorLocationBarBackground};
++  }
++  if (GetColor(TP::COLOR_OMNIBOX_IDLE_OUTLINE, &color) &&
++      !GetColor(TP::COLOR_OMNIBOX_HOVER_OUTLINE, &color)) {
++    mixer[kColorLocationBarOutlineHovered] = {kColorLocationBarOutline};
++  }
++
++  if (GetColor(TP::COLOR_MENU_BACKGROUND, &color)) {
++    mixer[ui::kColorMenuItemBackgroundSelected] = ui::GetResultingPaintColor(
++        ui::kColorSysStateHoverOnSubtle, ui::kColorMenuBackground);
++    // Keep the menu readable.
++    for (const ui::ColorId id :
++         {ui::kColorMenuIcon, ui::kColorMenuItemForeground,
++          ui::kColorMenuItemForegroundSecondary,
++          ui::kColorMenuItemForegroundSelected}) {
++      mixer[id] = ui::BlendForMinContrast(ui::FromTransformInput(),
++                                          ui::kColorMenuBackground);
++    }
++  }
++
+   if (GetColor(TP::COLOR_TOOLBAR_BUTTON_ICON, &color)) {
+     mixer[kColorBookmarkFavicon] = {kColorToolbarButtonIcon};
+   }
+--- a/chrome/browser/themes/theme_properties.h
++++ b/chrome/browser/themes/theme_properties.h
+@@ -36,12 +36,20 @@
+     COLOR_FRAME_ACTIVE_INCOGNITO,
+     COLOR_FRAME_INACTIVE,
+     COLOR_FRAME_INACTIVE_INCOGNITO,
++    COLOR_MENU_BACKGROUND,
+     COLOR_NTP_BACKGROUND,
+     COLOR_NTP_LINK,
+     COLOR_NTP_HEADER,
++    COLOR_NTP_SHORTCUT_BACKGROUND,
+     COLOR_NTP_TEXT,
+     COLOR_OMNIBOX_BACKGROUND,
++    COLOR_OMNIBOX_FOCUS_OUTLINE,
++    COLOR_OMNIBOX_HOVER_BACKGROUND,
++    COLOR_OMNIBOX_HOVER_OUTLINE,
++    COLOR_OMNIBOX_IDLE_BACKGROUND,
++    COLOR_OMNIBOX_IDLE_OUTLINE,
+     COLOR_OMNIBOX_TEXT,
++    COLOR_POPUP_OUTLINE,
+     COLOR_TAB_BACKGROUND_ACTIVE_FRAME_ACTIVE,
+     COLOR_TAB_BACKGROUND_INACTIVE_FRAME_ACTIVE,
+     COLOR_TAB_BACKGROUND_INACTIVE_FRAME_ACTIVE_INCOGNITO,
+--- a/chrome/browser/ui/color/chrome_color_id.h
++++ b/chrome/browser/ui/color/chrome_color_id.h
+@@ -286,6 +286,9 @@
+   E_CPONLY(kColorLocationBarBorderOpaque) \
+   E_CPONLY(kColorLocationBarClearAllButtonIcon) \
+   E_CPONLY(kColorLocationBarClearAllButtonIconDisabled) \
++  E_CPONLY(kColorLocationBarOutline) \
++  E_CPONLY(kColorLocationBarOutlineFocused) \
++  E_CPONLY(kColorLocationBarOutlineHovered) \
+   /* Media router colors. */ \
+   E_CPONLY(kColorMediaRouterIconActive) \
+   E_CPONLY(kColorMediaRouterIconWarning) \
+--- a/chrome/browser/ui/color/chrome_color_mixer.cc
++++ b/chrome/browser/ui/color/chrome_color_mixer.cc
+@@ -566,6 +566,12 @@
+ 
+   mixer[kColorLocationBarBorderOnMismatch] = {kColorLocationBarBorder};
+ 
++  // Only used if a theme sets them. The default focus outline is a focus ring
++  // with the accent color.
++  mixer[kColorLocationBarOutline] = {SK_ColorTRANSPARENT};
++  mixer[kColorLocationBarOutlineFocused] = {SK_ColorTRANSPARENT};
++  mixer[kColorLocationBarOutlineHovered] = {SK_ColorTRANSPARENT};
++
+   // Override Omnibox background color tokens per GM3 spec when appropriate.
+   ApplyGM3OmniboxBackgroundColor(mixer, key);
+ 
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -1622,6 +1622,21 @@
+     // but still contains in-progress user input, a unique border color will be
+     // applied.
+     border_color = color_provider->GetColor(kColorLocationBarBorderOnMismatch);
++  } else if (!is_caret_visible) {
++    border_color = gfx::Tween::ColorValueBetween(
++        opacity, color_provider->GetColor(kColorLocationBarOutline),
++        color_provider->GetColor(kColorLocationBarOutlineHovered));
++  }
++
++  if (auto* const focus_ring = views::FocusRing::Get(this)) {
++    const bool has_custom_color =
++        !high_contrast &&
++        color_provider->GetColor(kColorLocationBarOutlineFocused) !=
++            SK_ColorTRANSPARENT;
++    focus_ring->SetColorId(
++        has_custom_color
++            ? std::optional<ui::ColorId>(kColorLocationBarOutlineFocused)
++            : std::nullopt);
+   }
+ 
+   if (is_popup_mode_) {
+--- a/ui/views/bubble/bubble_border.cc
++++ b/ui/views/bubble/bubble_border.cc
+@@ -223,10 +223,13 @@
+     BubbleBorder::Shadow shadow_type) {
+   // The flags are always the same for any elevation and color combination, so
+   // construct them once and cache.
+-  static base::NoDestructor<std::map<ShadowCacheKey, cc::PaintFlags>> flag_map;
+-  ShadowCacheKey key(elevation.value_or(-1),
++  using FlagCacheKey = std::pair<ShadowCacheKey, SkColor>;
++  static base::NoDestructor<std::map<FlagCacheKey, cc::PaintFlags>> flag_map;
++  const FlagCacheKey key(
++      ShadowCacheKey(elevation.value_or(-1),
+                      color_provider->GetColor(ui::kColorShadowBase),
+-                     shadow_type);
++                     shadow_type),
++      color_provider->GetColor(ui::kColorBubbleBorder));
+ 
+   if (flag_map->find(key) != flag_map->end()) {
+     return flag_map->find(key)->second;
+--- a/ui/views/controls/menu/menu_config_linux.cc
++++ b/ui/views/controls/menu/menu_config_linux.cc
+@@ -10,6 +10,7 @@
+ 
+ void MenuConfig::InitPlatform() {
+   use_bubble_border = true;
++  use_outer_border = true;
+ }
+ 
+ }  // namespace views

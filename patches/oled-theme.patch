@@ -2,7 +2,7 @@
 
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -7493,6 +7493,9 @@
+@@ -7496,6 +7496,9 @@
        <message name="IDS_NTP_COLORS_BLACK" desc="A color option in the customization menu on the New Tab Page.">
          Black
        </message>
@@ -22,20 +22,36 @@
  
  namespace {
  
-@@ -95,6 +96,12 @@
+@@ -95,6 +96,28 @@
    }
  }
  
 +void AddOledThemeColors(ui::ColorMixer& mixer) {
-+  // The tabs use this too.
-+  mixer[kColorLocationBarBackground] = {ui::kColorSysOmniboxContainer};
++  // The address bar is only an outline until it's hovered or focused.
++  mixer[kColorLocationBarBackground] = {kColorToolbar};
++  mixer[kColorLocationBarBackgroundHovered] = {ui::kColorSysBase};
++  mixer[kColorLocationBarOutline] = {SkColorSetRGB(0x33, 0x33, 0x33)};
++  mixer[kColorLocationBarOutlineHovered] = {SkColorSetRGB(0x4D, 0x4D, 0x4D)};
++  mixer[kColorLocationBarOutlineFocused] = {SkColorSetRGB(0x8A, 0x8A, 0x8A)};
++
++  for (const ui::ColorId id : {kColorTabBackgroundActiveFrameActive,
++                               kColorTabBackgroundActiveFrameInactive,
++                               kColorTabBackgroundSelectedFrameActive,
++                               kColorTabBackgroundSelectedFrameInactive,
++                               kColorTabBackgroundSelectedHoverFrameActive,
++                               kColorTabBackgroundSelectedHoverFrameInactive}) {
++    mixer[id] = {ui::kColorSysOmniboxContainer};
++  }
++
 +  mixer[kColorNewTabPageBackground] = {SK_ColorBLACK};
++  // The shortcuts use this too.
++  mixer[kColorNewTabPageButtonBackground] = {ui::kColorSysOmniboxContainer};
 +}
 +
  // Used if the contrast is increased in the system settings, except on platforms
  // where the system also provides the colors. Everything keeps the colors of the
  // current theme, but text is as readable as possible, and the active tab has an
-@@ -170,6 +177,9 @@
+@@ -170,6 +193,9 @@
    }
  
    AddDefaultThemeColors(mixer, key, dark_mode);
@@ -126,6 +142,33 @@
      "system_theme.h",
    ]
  
+--- a/ui/color/helium_ui_color_mixer.cc
++++ b/ui/color/helium_ui_color_mixer.cc
+@@ -9,6 +9,8 @@
+ #include "ui/color/color_provider.h"
+ #include "ui/color/color_provider_key.h"
+ #include "ui/color/color_recipe.h"
++#include "ui/color/color_transform.h"
++#include "ui/color/oled_theme.h"
+ 
+ namespace ui {
+ 
+@@ -19,6 +21,15 @@
+ 
+   mixer[kColorBubbleBorder] = {dark_mode ? kColorSysStateHoverOnSubtle
+                                          : kColorSysSurfaceVariant};
++
++  if (dark_mode && IsOledTheme(key)) {
++    // Shadows can't be seen on black.
++    mixer[kColorBubbleBorder] = {SkColorSetRGB(0x40, 0x40, 0x40)};
++    mixer[kColorMenuBackground] = {kColorSysBase};
++    mixer[kColorMenuSelectionBackground] = GetResultingPaintColor(
++        kColorSysStateHoverOnSubtle, kColorMenuBackground);
++    mixer[kColorMenuItemBackgroundSelected] = {kColorMenuSelectionBackground};
++  }
+ }
+ 
+ }  // namespace ui
 --- /dev/null
 +++ b/ui/color/oled_theme.h
 @@ -0,0 +1,26 @@

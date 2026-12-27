@@ -11,7 +11,8 @@ please report issues here and not there.
 
 - Chromecast discovery works again: mDNS and DIAL are enabled, and the page
   context menu has its Cast item.
-- Themes can set the color of the active tab with `active_tab`.
+- More theme colors, see [Theme colors](#theme-colors).
+- Menus have an outline.
 - Classic layout: the active tab is connected to the toolbar, like in Chromium.
   This can be turned off in the settings, under Appearance.
 - Vertical tabs: the address bar lines up with the page, and the outline of the
@@ -23,6 +24,20 @@ please report issues here and not there.
 - Own name, icon and profile folder (`~/.config/phermium`). Helium's services,
   partners and terms keep their name, as they are still Helium's.
 - No crash reports are sent to Helium.
+
+## Theme colors
+
+Themes can use these keys in `colors`, in addition to Chromium's:
+
+| Key | Color |
+| --- | --- |
+| `active_tab` | Active tab |
+| `omnibox_idle_background`, `omnibox_idle_outline` | Address bar |
+| `omnibox_hover_background`, `omnibox_hover_outline` | Address bar on hover |
+| `omnibox_focus_outline` | Focused address bar. Its background is Chromium's `omnibox_background` |
+| `menu_background` | Menus |
+| `popup_outline` | Outline of menus and other popups |
+| `ntp_shortcut_background` | Shortcuts on the new tab page |
 
 ## How it works
 
