@@ -34,9 +34,9 @@
 +  mixer[kColorLocationBarOutlineHovered] = {ui::kOledOutlineHovered};
 +  mixer[kColorLocationBarOutlineFocused] = {ui::kOledOutlineActive};
 +
-+  // The same goes for the tabs.
-+  mixer[kColorTabBackgroundActiveFrameActive] = {kColorToolbar};
-+  mixer[kColorTabBackgroundActiveFrameInactive] = {kColorToolbar};
++  mixer[kColorTabBackgroundActiveFrameActive] = {ui::kColorSysOmniboxContainer};
++  mixer[kColorTabBackgroundActiveFrameInactive] = {
++      ui::kColorSysOmniboxContainer};
 +  for (const ui::ColorId id : {kColorTabBackgroundInactiveHoverFrameActive,
 +                               kColorTabBackgroundInactiveHoverFrameInactive,
 +                               kColorTabBackgroundSelectedFrameActive,
@@ -45,7 +45,7 @@
 +                               kColorTabBackgroundSelectedHoverFrameInactive}) {
 +    mixer[id] = {ui::kColorSysBase};
 +  }
-+  mixer[kColorTabThemeOutlineActive] = {ui::kOledOutlineActive};
++  mixer[kColorVerticalNewTabButtonBackground] = {kColorToolbar};
 +  mixer[kColorVerticalNewTabButtonOutline] = {ui::kOledOutline};
 +
 +  // The page and the pinned tabs.
