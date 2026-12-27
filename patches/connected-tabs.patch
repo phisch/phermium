@@ -19,7 +19,7 @@
  #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
  #include "chrome/browser/ui/toolbar/toolbar_pref_names.h"
  #include "chrome/common/extensions/api/settings_private.h"
-+#include "chrome/common/phermium_pref_names.h"
++#include "chrome/common/radium_pref_names.h"
  #include "chrome/common/pref_names.h"
  #include "components/autofill/core/common/autofill_prefs.h"
  #include "components/bookmarks/common/bookmark_pref_names.h"
@@ -27,7 +27,7 @@
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kHeliumRoundedFrame] =
        settings_api::PrefType::kBoolean;
-+  (*s_allowlist)[::prefs::kPhermiumConnectedTabs] =
++  (*s_allowlist)[::prefs::kRadiumConnectedTabs] =
 +      settings_api::PrefType::kBoolean;
  
    (*s_allowlist)[::prefs::kShowHomeButton] = settings_api::PrefType::kBoolean;
@@ -40,7 +40,7 @@
    </settings-radio-group>
 +  <settings-toggle-button class="hr"
 +      ?hidden="${!this.showConnectedTabsSetting_()}"
-+      pref-key="phermium.browser.connected_tabs"
++      pref-key="radium.browser.connected_tabs"
 +      label="$i18n{connectedTabs}">
 +  </settings-toggle-button>
    ${this.tabStripUnificationEnabled_ ? html`
@@ -65,7 +65,7 @@
  #include "chrome/browser/ui/ui_features.h"
  #include "chrome/browser/upgrade_detector/upgrade_detector.h"
  #include "chrome/common/buildflags.h"
-+#include "chrome/common/phermium_pref_names.h"
++#include "chrome/common/radium_pref_names.h"
  #include "chrome/common/pref_names.h"
  #include "components/helium_services/pref_names.h"
  #include "components/policy/core/common/policy_pref_names.h"
@@ -73,7 +73,7 @@
  
    registry->RegisterBooleanPref(prefs::kHeliumRoundedFrame, true);
  
-+  registry->RegisterBooleanPref(prefs::kPhermiumConnectedTabs, true);
++  registry->RegisterBooleanPref(prefs::kRadiumConnectedTabs, true);
 +
    registry->RegisterBooleanPref(prefs::kHeliumNativeFrameMaterials, false);
  
@@ -84,7 +84,7 @@
  
  #include "base/functional/bind.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-+#include "chrome/common/phermium_pref_names.h"
++#include "chrome/common/radium_pref_names.h"
  #include "chrome/common/pref_names.h"
  #include "components/prefs/pref_service.h"
  
@@ -94,7 +94,7 @@
    pref_change_registrar_.AddMultiple(
 -      {prefs::kHeliumLayout, prefs::kHeliumZenMode},
 +      {prefs::kHeliumLayout, prefs::kHeliumZenMode,
-+       prefs::kPhermiumConnectedTabs},
++       prefs::kRadiumConnectedTabs},
        base::BindRepeating(&HeliumLayoutStateController::NotifyStateChanged,
                            base::Unretained(this)));
  }
@@ -104,7 +104,7 @@
  
 +bool HeliumLayoutStateController::HasConnectedTabs() const {
 +  return IsClassicLayout() &&
-+         pref_service_->GetBoolean(prefs::kPhermiumConnectedTabs);
++         pref_service_->GetBoolean(prefs::kRadiumConnectedTabs);
 +}
 +
  void HeliumLayoutStateController::SetBrowserLayout(HeliumLayoutType layout) {
@@ -174,7 +174,7 @@
      case ThemedBackground::ThemeChoice::kToolbarTheme:
 -      return {IDR_THEME_TOOLBAR, kColorToolbar};
 +      return {IDR_THEME_TOOLBAR,
-+              phermium::GetToolbarColor(phermium::HasConnectedTabs(view),
++              radium::GetToolbarColor(radium::HasConnectedTabs(view),
 +                                        *view->GetColorProvider())};
      case ThemedBackground::ThemeChoice::kFrameTheme:
        if (IsFrameActive(view)) {
@@ -236,7 +236,7 @@
 -        params.SetTop(tabstrip_bounds.bottom() -
 -                      default_tabstrip_toolbar_overlap);
 +        const int tabstrip_toolbar_overlap =
-+            phermium::HasConnectedTabs(views().browser_view)
++            radium::HasConnectedTabs(views().browser_view)
 +                ? 0
 +                : ScaleExtent(
 +                      GetLayoutConstant(LayoutConstant::kTabStripPadding),
@@ -277,7 +277,7 @@
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/connected_tabs.cc
 @@ -0,0 +1,75 @@
-+// Copyright 2026 The Phermium Authors
++// Copyright 2026 The Radium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
 +
@@ -293,7 +293,7 @@
 +#include "ui/views/view.h"
 +#include "ui/views/widget/widget.h"
 +
-+namespace phermium {
++namespace radium {
 +
 +namespace {
 +
@@ -351,11 +351,11 @@
 +  return location_bar;
 +}
 +
-+}  // namespace phermium
++}  // namespace radium
 --- /dev/null
 +++ b/chrome/browser/ui/views/helium/connected_tabs.h
 @@ -0,0 +1,41 @@
-+// Copyright 2026 The Phermium Authors
++// Copyright 2026 The Radium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
 +
@@ -374,7 +374,7 @@
 +class View;
 +}  // namespace views
 +
-+namespace phermium {
++namespace radium {
 +
 +// Whether the active tab is connected to the toolbar below it.
 +bool HasConnectedTabs(BrowserWindowInterface* browser);
@@ -393,7 +393,7 @@
 +SkColor GetLocationBarColor(bool connected_tabs,
 +                            const ui::ColorProvider& color_provider);
 +
-+}  // namespace phermium
++}  // namespace radium
 +
 +#endif  // CHROME_BROWSER_UI_VIEWS_HELIUM_CONNECTED_TABS_H_
 --- a/chrome/browser/ui/views/location_bar/BUILD.gn
@@ -421,7 +421,7 @@
  
  SkColor LocationBarView::GetIconLabelBubbleBackgroundColor() const {
 -  return GetColorProvider()->GetColor(kColorLocationBarBackground);
-+  return phermium::GetLocationBarColor(phermium::HasConnectedTabs(browser_),
++  return radium::GetLocationBarColor(radium::HasConnectedTabs(browser_),
 +                                       *GetColorProvider());
  }
  
@@ -479,8 +479,8 @@
 -  return {tab_style()->GetPinnedWidth(split().has_value()),
 -          tab_style()->GetMinimumActiveWidth(split().has_value()),
 +  const int extra_width =
-+      phermium::HasConnectedTabs(controller_->GetBrowserWindowInterface())
-+          ? 2 * phermium::GetConnectedTabExtraPadding()
++      radium::HasConnectedTabs(controller_->GetBrowserWindowInterface())
++          ? 2 * radium::GetConnectedTabExtraPadding()
 +          : 0;
 +  return {tab_style()->GetPinnedWidth(split().has_value()) + extra_width,
 +          tab_style()->GetMinimumActiveWidth(split().has_value()) + extra_width,
@@ -505,7 +505,7 @@
    CHECK(tab, base::NotFatalUntil::M162);
  
 +  // The line continues around a connected active tab.
-+  if (tab->IsActive() && phermium::HasConnectedTabs(tab)) {
++  if (tab->IsActive() && radium::HasConnectedTabs(tab)) {
 +    return gfx::Insets::TLBR(0, -kStrokeThickness, 0, -kStrokeThickness);
 +  }
 +
@@ -516,7 +516,7 @@
  
    int y = group_bounds.bottom() -
            GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
-+  if (!phermium::HasConnectedTabs(underline_view)) {
++  if (!radium::HasConnectedTabs(underline_view)) {
 +    // Keep the line close to the detached tabs.
 +    y -= GetLayoutConstant(LayoutConstant::kHeliumBasePadding);
 +  }
@@ -549,7 +549,7 @@
        GetTopCornerRadiusForWidth(delegate_->GetView()->width()) * scale;
 -  float extension_corner_radius = 4 * scale;
 +  const bool has_connected_tabs =
-+      phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface());
++      radium::HasConnectedTabs(delegate_->GetBrowserWindowInterface());
 +  const bool connected =
 +      has_connected_tabs && (path_type == TabStyle::PathType::kActiveTab ||
 +                             path_type == TabStyle::PathType::kBorder);
@@ -573,8 +573,8 @@
        gfx::Insets::TLBR(
            0, 0, GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap), 0) +
        base_style_insets + split_insets;
-+  if (phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
-+    insets += gfx::Insets::VH(0, phermium::GetConnectedTabExtraPadding());
++  if (radium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
++    insets += gfx::Insets::VH(0, radium::GetConnectedTabExtraPadding());
 +  }
  
    return insets;
@@ -586,14 +586,14 @@
 +  // The tab group line goes around a connected active tab.
 +  if (delegate_->IsActive() && delegate_->GetGroup().has_value() &&
 +      !delegate_->IsInFocusedGroup() &&
-+      phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
++      radium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
 +    return TabGroupStyle::GetUnderlineStrokeThickness();
 +  }
    return 0;
  }
  
  SkPath HorizontalTabStyleViews::GetOverlinePath(float scale) const {
-+  if (phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
++  if (radium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
 +    return GetPath(TabStyle::PathType::kBorder, scale,
 +                   {.should_paint_extension = false});
 +  }
@@ -605,8 +605,8 @@
          static_cast<float>(delegate_->GetHoverAnimationValue()));
    }
 +  if (selection_state == TabStyle::TabSelectionState::kActive &&
-+      phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
-+    return phermium::GetToolbarColor(/*connected_tabs=*/true,
++      radium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
++    return radium::GetToolbarColor(/*connected_tabs=*/true,
 +                                     *delegate_->GetView()->GetColorProvider());
 +  }
    const bool frame_glass = delegate_->IsGlassFrame();
@@ -626,7 +626,7 @@
    } else {
      float bottom_extension =
          GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap) * scale;
-+    if (!phermium::HasConnectedTabs(this)) {
++    if (!radium::HasConnectedTabs(this)) {
 +      // Keep the line close to the detached tabs.
 +      bottom_extension +=
 +          GetLayoutConstant(LayoutConstant::kHeliumBasePadding) * scale;
@@ -650,26 +650,26 @@
      "chrome_paths.h",
      "chrome_paths_internal.h",
      "chrome_result_codes.h",
-+    "phermium_pref_names.h",
++    "radium_pref_names.h",
      "pref_font_script_names-inl.h",
      "pref_font_webkit_names.h",
      "pref_names.h",
 --- /dev/null
-+++ b/chrome/common/phermium_pref_names.h
++++ b/chrome/common/radium_pref_names.h
 @@ -0,0 +1,16 @@
-+// Copyright 2026 The Phermium Authors
++// Copyright 2026 The Radium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
 +
-+#ifndef CHROME_COMMON_PHERMIUM_PREF_NAMES_H_
-+#define CHROME_COMMON_PHERMIUM_PREF_NAMES_H_
++#ifndef CHROME_COMMON_RADIUM_PREF_NAMES_H_
++#define CHROME_COMMON_RADIUM_PREF_NAMES_H_
 +
 +namespace prefs {
 +
 +// Whether the active tab is connected to the toolbar in the classic layout.
-+inline constexpr char kPhermiumConnectedTabs[] =
-+    "phermium.browser.connected_tabs";
++inline constexpr char kRadiumConnectedTabs[] =
++    "radium.browser.connected_tabs";
 +
 +}  // namespace prefs
 +
-+#endif  // CHROME_COMMON_PHERMIUM_PREF_NAMES_H_
++#endif  // CHROME_COMMON_RADIUM_PREF_NAMES_H_

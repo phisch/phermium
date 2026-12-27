@@ -1,19 +1,19 @@
 <div align="center">
-  <img src="icon/phermium.svg" alt="" width="112">
-  <h1>Phermium</h1>
+  <img src="icon/radium.svg" alt="" width="112">
+  <h1>Radium</h1>
   <p>An opinionated build of <a href="https://github.com/imputnet/helium">Helium</a> with visual patches and Chromecast support.</p>
-  <img src="screenshots/phermium.webp" alt="Phermium with vertical tabs and the OLED black theme" width="800">
+  <img src="screenshots/radium.webp" alt="Radium with vertical tabs and the OLED black theme" width="800">
 </div>
 
 ## All credit goes to Helium
 
-Phermium is a few patches on top of
+Radium is a few patches on top of
 [Helium](https://github.com/imputnet/helium), a private, fast and honest web
 browser. The Helium team does the heavy lifting: they build the browser and keep
 it up to date. If you like this, [use and support Helium](https://helium.computer).
 
-Phermium isn't affiliated with Helium. Please report issues with it
-[here](https://github.com/phisch/phermium/issues), not to them.
+Radium isn't affiliated with Helium. Please report issues with it
+[here](https://github.com/phisch/radium-browser/issues), not to them.
 
 It's made for Linux x86_64. There are no downloads yet.
 
@@ -43,11 +43,11 @@ Everything not listed here is the same as in Helium. Settings are under
 <table>
   <tr>
     <th>Helium</th>
-    <th>Phermium</th>
+    <th>Radium</th>
   </tr>
   <tr>
     <td><img src="screenshots/sidebar-helium.webp" alt="Vertical tabs in Helium" width="400"></td>
-    <td><img src="screenshots/sidebar-phermium.webp" alt="Vertical tabs in Phermium" width="400"></td>
+    <td><img src="screenshots/sidebar-radium.webp" alt="Vertical tabs in Radium" width="400"></td>
   </tr>
   <tr>
     <th>Connected tabs off</th>
@@ -63,7 +63,7 @@ Everything not listed here is the same as in Helium. Settings are under
 
 | Patch | What it does |
 | --- | --- |
-| [`oled-theme`](patches/oled-theme.patch) | Adds a pure black theme for OLED screens. Pick **OLED black** in the menu under **Customize Phermium**, in dark mode |
+| [`oled-theme`](patches/oled-theme.patch) | Adds a pure black theme for OLED screens. Pick **OLED black** in the menu under **Customize Radium**, in dark mode |
 | [`theme-active-tab`](patches/theme-active-tab.patch) | Lets themes color the active tab |
 | [`theme-colors`](patches/theme-colors.patch) | Lets themes color the address bar, menus and shortcuts. Menus and the open address bar get an outline |
 | [`theme-tabs`](patches/theme-tabs.patch) | Lets themes color the background and outline of tabs, the new tab button and the page |
@@ -98,7 +98,7 @@ is behind it:
 
 | Patch | What it does |
 | --- | --- |
-| [`branding`](patches/branding.patch), [`brand.py`](brand.py) | Own name, icon and profile folder (`~/.config/phermium`), so it can be installed next to Helium. Doesn't send crash reports to Helium |
+| [`branding`](patches/branding.patch), [`brand.py`](brand.py) | Own name, icon and profile folder (`~/.config/radium-browser`), so it can be installed next to Helium. Doesn't send crash reports to Helium |
 
 Helium's services, partners and terms keep their name, because they are still
 Helium's.
@@ -119,7 +119,7 @@ The [workflow](.github/workflows/build.yml) does the same on GitHub's runners.
 
 ## AI disclosure
 
-Phermium was made with the help of AI. This doesn't refer to Helium itself.
+Radium was made with the help of AI. This doesn't refer to Helium itself.
 
 ## License
 

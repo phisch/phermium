@@ -1,4 +1,4 @@
-"""Renames the browser to Phermium. Helium's services, partners and terms keep their name."""
+"""Renames the browser to Radium. Helium's services, partners and terms keep their name."""
 
 import json
 import re
@@ -17,7 +17,7 @@ KEPT_MESSAGES = {"IDS_HELIUM_ONBOARDING_PARTNER_TITLE", "IDS_HELIUM_ONBOARDING_P
 RESOURCES = {
     "flat.icon": ["branding/product_logo.icon"],
     "color.icon": ["branding/product_logo_color.icon"],
-    "phermium.svg": ["branding/product_logo.svg"],
+    "radium.svg": ["branding/product_logo.svg"],
     "wordmark-black-32.png": ["branding/product_logo.png"],
     "wordmark-black-64.png": ["branding/product_logo_200.png"],
     "wordmark-white-32.png": ["branding/product_logo_white.png"],
@@ -44,9 +44,9 @@ def strings(helium):
     utils = helium / "utils"
     replace(
         utils / "name_substitution_utils.py",
-        (r"r'\1helium://'", r"r'\1phermium://'"),
+        (r"r'\1helium://'", r"r'\1radium://'"),
         ("    (r'(?:Google )?Chrom", "    (r'Chromium Authors', r'Helium Authors'),\n    (r'(?:Google )?Chrom"),
-        (r"(?!\w)', r'Helium'),", rf"(?!\w)', r'Phermium')," + f"\n    (r'{NAME}', r'Phermium'),"),
+        (r"(?!\w)', r'Helium'),", rf"(?!\w)', r'Radium')," + f"\n    (r'{NAME}', r'Radium'),"),
         # The setup page can't read its strings with an XML declaration.
         ("xml_declaration=True), fp_map", "xml_declaration=text.startswith('<?xml')), fp_map"),
         ("    had_any_match = False\n\n    if msg.text:",
@@ -55,13 +55,13 @@ def strings(helium):
     path = utils / "name_substitution.py"
     text = path.read_text()
     start, end = text.index("before_after = ["), text.index("]", text.index("before_after = ["))
-    text = text[:start] + text[start:end].replace("helium://", "phermium://").replace("Helium", "Phermium") + text[end:]
+    text = text[:start] + text[start:end].replace("helium://", "radium://").replace("Helium", "Radium") + text[end:]
     path.write_text(text)
 
 
 def translations(helium):
     i18n = helium / "i18n"
-    rename = lambda s: re.sub(NAME, "Phermium", s)
+    rename = lambda s: re.sub(NAME, "Radium", s)
 
     path = i18n / "source.gen.json"
     source = json.loads(path.read_text())
@@ -79,7 +79,7 @@ def translations(helium):
             # Other languages order the words differently, so messages that also
             # name the services can't be told apart and keep Helium.
             if "Helium" not in entry["source"]:
-                entry["message"] = entry["message"].replace("Helium", "Phermium")
+                entry["message"] = entry["message"].replace("Helium", "Radium")
         path.write_text(json.dumps(entries, ensure_ascii=False))
 
 
@@ -106,15 +106,15 @@ def resources(helium):
 
 def package(platform):
     replace(platform / "package/helium.desktop",
-            ("Name=Helium", "Name=Phermium"), ("Exec=helium", "Exec=phermium"), ("Icon=helium", "Icon=phermium"))
+            ("Name=Helium", "Name=Radium"), ("Exec=helium", "Exec=radium-browser"), ("Icon=helium", "Icon=radium-browser"))
     replace(platform / "scripts/package.sh",
-            ('_app_name="helium"', '_app_name="phermium"'),
-            ('helium.desktop" "$_tarball_dir"', 'helium.desktop" "$_tarball_dir/phermium.desktop"'),
-            ('helium.desktop" "$_app_dir"', 'helium.desktop" "$_app_dir/phermium.desktop"'),
-            ('"$_tarball_dir/helium-wrapper"', '"$_tarball_dir/phermium-wrapper"'),
-            ("$_app_dir/helium.png", "$_app_dir/phermium.png"),
-            ("apps/helium.png", "apps/phermium.png"),
-            ('APPIMAGETOOL_APP_NAME="Helium"', 'APPIMAGETOOL_APP_NAME="Phermium"'))
+            ('_app_name="helium"', '_app_name="radium-browser"'),
+            ('helium.desktop" "$_tarball_dir"', 'helium.desktop" "$_tarball_dir/radium-browser.desktop"'),
+            ('helium.desktop" "$_app_dir"', 'helium.desktop" "$_app_dir/radium-browser.desktop"'),
+            ('"$_tarball_dir/helium-wrapper"', '"$_tarball_dir/radium-browser-wrapper"'),
+            ("$_app_dir/helium.png", "$_app_dir/radium-browser.png"),
+            ("apps/helium.png", "apps/radium-browser.png"),
+            ('APPIMAGETOOL_APP_NAME="Helium"', 'APPIMAGETOOL_APP_NAME="Radium"'))
 
 
 def brand(platform):

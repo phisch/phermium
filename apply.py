@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Applies the Phermium changes to a helium-linux checkout, before it is built."""
+"""Applies the Radium changes to a helium-linux checkout, before it is built."""
 
 import shutil
 import sys
@@ -24,11 +24,11 @@ def main():
             sys.exit(f"{patch} is not in Helium's series, update drop.txt")
         series.remove(patch)
 
-    target = helium / "patches/phermium"
+    target = helium / "patches/radium"
     target.mkdir()
     for patch in sorted((ROOT / "patches").glob("*.patch")):
         shutil.copy(patch, target)
-        series.append(f"phermium/{patch.name}")
+        series.append(f"radium/{patch.name}")
     series_path.write_text("\n".join(series) + "\n")
 
     flags_path = helium / "flags.gn"

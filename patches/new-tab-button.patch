@@ -16,9 +16,9 @@
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
 @@ -336,6 +336,8 @@
        settings_api::PrefType::kBoolean;
-   (*s_allowlist)[::prefs::kPhermiumConnectedTabs] =
+   (*s_allowlist)[::prefs::kRadiumConnectedTabs] =
        settings_api::PrefType::kBoolean;
-+  (*s_allowlist)[::prefs::kPhermiumFilledNewTabButton] =
++  (*s_allowlist)[::prefs::kRadiumFilledNewTabButton] =
 +      settings_api::PrefType::kBoolean;
  
    (*s_allowlist)[::prefs::kShowHomeButton] = settings_api::PrefType::kBoolean;
@@ -26,12 +26,12 @@
 --- a/chrome/browser/resources/settings/appearance_page/appearance_layout_page.html.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_layout_page.html.ts
 @@ -32,6 +32,11 @@
-       pref-key="phermium.browser.connected_tabs"
+       pref-key="radium.browser.connected_tabs"
        label="$i18n{connectedTabs}">
    </settings-toggle-button>
 +  <settings-toggle-button class="hr"
 +      ?hidden="${!this.showVerticalSettings_()}"
-+      pref-key="phermium.browser.filled_new_tab_button"
++      pref-key="radium.browser.filled_new_tab_button"
 +      label="$i18n{filledNewTabButton}">
 +  </settings-toggle-button>
    ${this.tabStripUnificationEnabled_ ? html`
@@ -42,8 +42,8 @@
 @@ -142,6 +142,7 @@
    registry->RegisterBooleanPref(prefs::kHeliumRoundedFrame, true);
  
-   registry->RegisterBooleanPref(prefs::kPhermiumConnectedTabs, true);
-+  registry->RegisterBooleanPref(prefs::kPhermiumFilledNewTabButton, true);
+   registry->RegisterBooleanPref(prefs::kRadiumConnectedTabs, true);
++  registry->RegisterBooleanPref(prefs::kRadiumFilledNewTabButton, true);
  
    registry->RegisterBooleanPref(prefs::kHeliumNativeFrameMaterials, false);
  
@@ -75,7 +75,7 @@
  #include "chrome/browser/ui/color/chrome_color_id.h"
  #include "chrome/browser/ui/layout_constants.h"
 +#include "chrome/browser/ui/views/toolbar/toolbar_ink_drop_util.h"
-+#include "chrome/common/phermium_pref_names.h"
++#include "chrome/common/radium_pref_names.h"
  #include "chrome/grit/generated_resources.h"
 +#include "components/prefs/pref_service.h"
  #include "ui/base/l10n/l10n_util.h"
@@ -114,7 +114,7 @@
 +
 +  pref_change_registrar_.Init(browser->GetProfile()->GetPrefs());
 +  pref_change_registrar_.Add(
-+      prefs::kPhermiumFilledNewTabButton,
++      prefs::kRadiumFilledNewTabButton,
 +      base::BindRepeating(&VerticalNewTabButton::UpdateStyle,
 +                          base::Unretained(this)));
 +  UpdateStyle();
@@ -147,7 +147,7 @@
 +
 +void VerticalNewTabButton::UpdateStyle() {
 +  filled_ = pref_change_registrar_.prefs()->GetBoolean(
-+      prefs::kPhermiumFilledNewTabButton);
++      prefs::kRadiumFilledNewTabButton);
 +  const std::u16string label = l10n_util::GetStringUTF16(IDS_ACCNAME_NEWTAB);
 +
 +  SetProperty(views::kMarginsKey,
@@ -222,16 +222,16 @@
        {"browserLayoutClassic", IDS_SETTINGS_BROWSER_LAYOUT_CLASSIC},
        {"browserLayoutDynamic", IDS_SETTINGS_BROWSER_LAYOUT_DYNAMIC},
        {"browserLayoutCompact", IDS_SETTINGS_BROWSER_LAYOUT_COMPACT},
---- a/chrome/common/phermium_pref_names.h
-+++ b/chrome/common/phermium_pref_names.h
+--- a/chrome/common/radium_pref_names.h
++++ b/chrome/common/radium_pref_names.h
 @@ -11,6 +11,10 @@
- inline constexpr char kPhermiumConnectedTabs[] =
-     "phermium.browser.connected_tabs";
+ inline constexpr char kRadiumConnectedTabs[] =
+     "radium.browser.connected_tabs";
  
 +// Whether the new tab button of the vertical tab strip has a background.
-+inline constexpr char kPhermiumFilledNewTabButton[] =
-+    "phermium.browser.filled_new_tab_button";
++inline constexpr char kRadiumFilledNewTabButton[] =
++    "radium.browser.filled_new_tab_button";
 +
  }  // namespace prefs
  
- #endif  // CHROME_COMMON_PHERMIUM_PREF_NAMES_H_
+ #endif  // CHROME_COMMON_RADIUM_PREF_NAMES_H_

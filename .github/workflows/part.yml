@@ -30,8 +30,8 @@ jobs:
           submodules: true
       - uses: actions/checkout@v4
         with:
-          path: phermium
-      - run: bash phermium/free-space.sh
+          path: radium
+      - run: bash radium/free-space.sh
       - uses: ./.github/actions/build
         id: build
         with:

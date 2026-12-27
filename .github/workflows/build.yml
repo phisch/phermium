@@ -31,9 +31,9 @@ jobs:
           submodules: true
       - uses: actions/checkout@v4
         with:
-          path: phermium
-      - run: python3 phermium/apply.py .
-      - run: bash phermium/free-space.sh
+          path: radium
+      - run: python3 radium/apply.py .
+      - run: bash radium/free-space.sh
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v5
         with:
@@ -140,9 +140,9 @@ jobs:
           submodules: true
       - uses: actions/checkout@v4
         with:
-          path: phermium
-      - run: python3 phermium/apply.py .
-      - run: bash phermium/free-space.sh
+          path: radium
+      - run: python3 radium/apply.py .
+      - run: bash radium/free-space.sh
       - uses: docker/setup-buildx-action@v3
       - uses: actions/download-artifact@v4
         with:
@@ -152,7 +152,7 @@ jobs:
       - run: bash package/docker-package.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: phermium-${{ needs.prepare.outputs.version }}-x86_64
+          name: radium-browser-${{ needs.prepare.outputs.version }}-x86_64
           path: build/release/*_linux.tar.xz
           if-no-files-found: error
           compression-level: 0

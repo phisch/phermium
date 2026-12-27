@@ -161,17 +161,17 @@ def wordmark(height, color, font):
     font = ImageFont.truetype(font, round(height * 0.78))
     font.set_variation_by_axes([500])
     text = round(height * 1.2)
-    image = Image.new("RGBA", (text + math.ceil(font.getlength("Phermium")) + 2, height), (*color, 0))
+    image = Image.new("RGBA", (text + math.ceil(font.getlength("Radium")) + 2, height), (*color, 0))
     logo = round(height * 0.88)
     image.paste(flat_png(logo, color), (0, (height - logo) // 2))
-    ImageDraw.Draw(image).text((text, height / 2), "Phermium", fill=color, font=font, anchor="lm")
+    ImageDraw.Draw(image).text((text, height / 2), "Radium", fill=color, font=font, anchor="lm")
     return image
 
 
 if __name__ == "__main__":
     for size in SIZES:
         png(size).save(OUT / f"{size}.png", optimize=True)
-    (OUT / "phermium.svg").write_text(svg())
+    (OUT / "radium.svg").write_text(svg())
 
     (OUT / "flat.svg").write_text(flat_svg())
     (OUT / "flat.icon").write_text(vector_icon(FLAT, 1))

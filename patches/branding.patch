@@ -1,4 +1,4 @@
-# Phermium's name, logo and profile folder, credit for Helium, and no crash reports to Helium
+# Radium's name, logo and profile folder, credit for Helium, and no crash reports to Helium
 
 --- a/base/version_info/nix/version_extra_utils.cc
 +++ b/base/version_info/nix/version_extra_utils.cc
@@ -7,7 +7,7 @@
      return name;
    }
 -  return "helium.desktop";
-+  return "phermium.desktop";
++  return "radium-browser.desktop";
  #endif
  }
  
@@ -18,8 +18,8 @@
  COMPANY_SHORTNAME=The Helium Authors
 -PRODUCT_FULLNAME=Helium
 -PRODUCT_SHORTNAME=Helium
-+PRODUCT_FULLNAME=Phermium
-+PRODUCT_SHORTNAME=Phermium
++PRODUCT_FULLNAME=Radium
++PRODUCT_SHORTNAME=Radium
  PRODUCT_INSTALLER_FULLNAME=Helium Installer
  PRODUCT_INSTALLER_SHORTNAME=Helium Installer
  COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Helium Authors. All rights reserved.
@@ -55,7 +55,7 @@
 +        Based on
 +        <a target="_blank" href="https://helium.computer">Helium</a>, but not
 +        affiliated with it. Please
-+        <a target="_blank" href="https://github.com/phisch/phermium/issues">report issues here</a>.
++        <a target="_blank" href="https://github.com/phisch/radium-browser/issues">report issues here</a>.
 +      </div>
 +    </div>
  <if expr="_google_chrome or _is_chrome_for_testing_branded">
@@ -80,8 +80,8 @@
      const protocol = new URL(normalizeURL(data.tab.url)).protocol;
 -    if (protocol === 'chrome:' || protocol === 'helium:') {
 -      this.$.secondaryTextInner.prepend(document.createTextNode('helium://'));
-+    if (protocol === 'chrome:' || protocol === 'phermium:') {
-+      this.$.secondaryTextInner.prepend(document.createTextNode('phermium://'));
++    if (protocol === 'chrome:' || protocol === 'radium:') {
++      this.$.secondaryTextInner.prepend(document.createTextNode('radium://'));
      }
    }
  
@@ -92,7 +92,7 @@
  
  std::string GetIconName() {
 -  return "helium";
-+  return "phermium";
++  return "radium-browser";
  }
  
  base::FilePath GetSnapRealHome(base::Environment* env) {
@@ -103,7 +103,7 @@
    }
  
 -  std::string data_dir_basename = "net.imput.helium";
-+  std::string data_dir_basename = "phermium";
++  std::string data_dir_basename = "radium-browser";
    *result = config_dir.Append(data_dir_basename + GetChannelSuffixForDataDir());
    return true;
  }
@@ -122,7 +122,7 @@
  
  bool CrashReporterClient::ShouldRateLimitUploads() {
 --- /dev/null
-+++ b/components/helium_onboarding/src/components/PhermiumLogo.svelte
++++ b/components/helium_onboarding/src/components/RadiumLogo.svelte
 @@ -0,0 +1,47 @@
 +<script lang="ts">
 +    const { height }: { height: string } = $props();
@@ -181,7 +181,7 @@
          IconArrowLeft,
          IconCheck,
      } from "@imput/helium-prism";
-+    import PhermiumLogo from "../components/PhermiumLogo.svelte";
++    import RadiumLogo from "../components/RadiumLogo.svelte";
      import { s } from "../lib/strings";
      import { setPref, openNewTab } from "../lib/browser";
      import { currentPage, previousPage } from "../lib/onboarding-flow";
@@ -190,7 +190,7 @@
              <div id="finish-logo-text">
                  <div id="finish-logo">
 -                    <HeliumLogo height="64px" />
-+                    <PhermiumLogo height="64px" />
++                    <RadiumLogo height="64px" />
                  </div>
                  <div id="finish-text">
                      <h1>{s.finish.title}</h1>
@@ -205,7 +205,7 @@
          IconCheck,
          Link,
      } from "@imput/helium-prism";
-+    import PhermiumLogo from "../components/PhermiumLogo.svelte";
++    import RadiumLogo from "../components/RadiumLogo.svelte";
      import { s } from "../lib/strings";
      import { parseLocalizedString } from "../lib/i18n";
      import { setPref, acceptLatestSchema, openNewTab } from "../lib/browser";
@@ -214,7 +214,7 @@
  {#if introLogoVisible}
      <div id="welcome-logo-intro">
 -        <HeliumLogo height="84px" />
-+        <PhermiumLogo height="84px" />
++        <RadiumLogo height="84px" />
      </div>
  {/if}
  
@@ -223,7 +223,7 @@
              <div id="welcome-logo-text">
                  <div id="welcome-logo" class:visible={finalLogoVisible}>
 -                    <HeliumLogo height="48px" />
-+                    <PhermiumLogo height="48px" />
++                    <RadiumLogo height="48px" />
                  </div>
                  <div id="welcome-text">
                      <h1>
@@ -246,7 +246,7 @@
    const std::u16string kAbout =
        base::StrCat({url::kAboutScheme16, url::kStandardSchemeSeparator16});
 -  const std::u16string embedderAbout = u"helium://";
-+  const std::u16string embedderAbout = u"phermium://";
++  const std::u16string embedderAbout = u"radium://";
  
    const int kUrl = ACMatchClassification::URL;
    const int kMatch = kUrl | ACMatchClassification::MATCH;
@@ -255,7 +255,7 @@
           client_->GetBuiltinsToProvideAsUserTypes()) {
        DCHECK(url.starts_with(u"chrome://"));
 -      AddBuiltinMatch(std::u16string(url).replace(0, 6, u"helium"),
-+      AddBuiltinMatch(std::u16string(url).replace(0, 6, u"phermium"),
++      AddBuiltinMatch(std::u16string(url).replace(0, 6, u"radium"),
                        std::u16string(), styles);
      }
    } else {
@@ -266,7 +266,7 @@
  // Hardcode these constants to avoid dependences on //chrome and //content.
  const char kChromeUIScheme[] = "chrome";
 -const char kHeliumUIScheme[] = "helium";
-+const char kHeliumUIScheme[] = "phermium";
++const char kHeliumUIScheme[] = "radium";
  const char kDevToolsScheme[] = "devtools";
  const char kChromeUIDefaultHost[] = "version";
  const char kViewSourceScheme[] = "view-source";
@@ -277,7 +277,7 @@
          url, format_types & ~kFormatReplaceChromeProtocol, unescape_rules,
          new_parsed, prefix_end, adjustments);
 -    base::ReplaceFirstSubstringAfterOffset(&result, 0, u"chrome", u"helium");
-+    base::ReplaceFirstSubstringAfterOffset(&result, 0, u"chrome", u"phermium");
++    base::ReplaceFirstSubstringAfterOffset(&result, 0, u"chrome", u"radium");
      return result;
    }
  
@@ -288,7 +288,7 @@
  inline constexpr char kChromeErrorScheme[] = "chrome-error";
  inline constexpr char kChromeUIScheme[] = "chrome";  // Used for WebUIs.
 -inline constexpr char kHeliumUIScheme[] = "helium";  // also used for webuis :3
-+inline constexpr char kHeliumUIScheme[] = "phermium";  // also used for webuis :3
++inline constexpr char kHeliumUIScheme[] = "radium";  // also used for webuis :3
  inline constexpr char kChromeNativeScheme[] = "chrome-native";
  inline constexpr char kChromeUIUntrustedScheme[] = "chrome-untrusted";
  inline constexpr char kViewSourceScheme[] = "view-source";
@@ -300,8 +300,8 @@
  #else
 -constexpr char kBrowserDisplayName[] = "helium";
 -#define PRODUCT_STRING "Helium"
-+constexpr char kBrowserDisplayName[] = "phermium";
-+#define PRODUCT_STRING "Phermium"
++constexpr char kBrowserDisplayName[] = "radium-browser";
++#define PRODUCT_STRING "Radium"
  #endif
  
  #if defined(DLOPEN_PULSEAUDIO)

@@ -226,8 +226,8 @@
    // put this drawing in the BrowserRootView.
 -  if (!browser_view_->ShouldDrawTabStrokes() ||
 +  const SkColor connected_tab_outline_color =
-+      phermium::GetConnectedTabOutlineColor(
-+          phermium::HasConnectedTabs(browser_view_->browser()),
++      radium::GetConnectedTabOutlineColor(
++          radium::HasConnectedTabs(browser_view_->browser()),
 +          *GetColorProvider());
 +  const bool has_connected_tab_outline =
 +      SkColorGetA(connected_tab_outline_color) != SK_AlphaTRANSPARENT;
@@ -333,8 +333,8 @@
 +SkColor HorizontalTabStyleViews::GetConnectedOutlineColor() const {
 +  const auto* const color_provider = delegate_->GetView()->GetColorProvider();
 +  return color_provider
-+             ? phermium::GetConnectedTabOutlineColor(
-+                   phermium::HasConnectedTabs(
++             ? radium::GetConnectedTabOutlineColor(
++                   radium::HasConnectedTabs(
 +                       delegate_->GetBrowserWindowInterface()),
 +                   *color_provider)
 +             : SK_ColorTRANSPARENT;
@@ -344,7 +344,7 @@
    // The tab group line goes around a connected active tab.
    if (delegate_->IsActive() && delegate_->GetGroup().has_value() &&
 @@ -665,7 +675,10 @@
-       phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
+       radium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
      return TabGroupStyle::GetUnderlineStrokeThickness();
    }
 -  return 0;
