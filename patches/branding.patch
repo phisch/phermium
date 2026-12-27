@@ -1,0 +1,276 @@
+# Phermium's name, logo and profile folder, credit for Helium, and no crash reports to Helium
+
+--- a/base/version_info/nix/version_extra_utils.cc
++++ b/base/version_info/nix/version_extra_utils.cc
+@@ -116,7 +116,7 @@
+   if (!name.empty()) {
+     return name;
+   }
+-  return "helium.desktop";
++  return "phermium.desktop";
+ #endif
+ }
+ 
+--- a/chrome/app/theme/chromium/BRANDING
++++ b/chrome/app/theme/chromium/BRANDING
+@@ -1,7 +1,7 @@
+ COMPANY_FULLNAME=The Helium Authors
+ COMPANY_SHORTNAME=The Helium Authors
+-PRODUCT_FULLNAME=Helium
+-PRODUCT_SHORTNAME=Helium
++PRODUCT_FULLNAME=Phermium
++PRODUCT_SHORTNAME=Phermium
+ PRODUCT_INSTALLER_FULLNAME=Helium Installer
+ PRODUCT_INSTALLER_SHORTNAME=Helium Installer
+ COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Helium Authors. All rights reserved.
+--- a/chrome/browser/crash_upload_list/helium_crash_reporting.cc
++++ b/chrome/browser/crash_upload_list/helium_crash_reporting.cc
+@@ -56,15 +56,8 @@
+ }
+ 
+ bool UploadsDisabledByPolicy() {
+-  PrefService* local_state = g_browser_process->local_state();
+-  if (!local_state) {
+-    return false;
+-  }
+-
+-  const PrefService::Preference* preference =
+-      local_state->FindPreference(metrics::prefs::kMetricsReportingEnabled);
+-  return preference && preference->IsManaged() &&
+-         !local_state->GetBoolean(metrics::prefs::kMetricsReportingEnabled);
++  // Crashes of this build must not be reported to Helium.
++  return true;
+ }
+ 
+ void InitializeCrashReportingMode() {
+--- a/chrome/browser/resources/settings/about_page/about_page.html.ts
++++ b/chrome/browser/resources/settings/about_page/about_page.html.ts
+@@ -100,6 +100,15 @@
+     <div class="info-section">
+       <div class="secondary">$i18nRaw{aboutProductLicense}</div>
+     </div>
++
++    <div class="info-section">
++      <div class="secondary">
++        Based on
++        <a target="_blank" href="https://helium.computer">Helium</a>, but not
++        affiliated with it. Please
++        <a target="_blank" href="https://github.com/phisch/phermium/issues">report issues here</a>.
++      </div>
++    </div>
+ <if expr="_google_chrome or _is_chrome_for_testing_branded">
+     <div class="secondary">
+       <a id="tos" href="$i18n{aboutTermsURL}">$i18n{aboutProductTos}</a>
+--- a/chrome/browser/resources/settings/privacy_page/services_page.html
++++ b/chrome/browser/resources/settings/privacy_page/services_page.html
+@@ -157,7 +157,7 @@
+         </cr-collapse>
+     </div>
+     </template>
+-    <div class="cr-row hr">
++    <div class="cr-row hr" hidden>
+       <div class="flex label-wrapper" aria-hidden="true">
+         <div class="label">$i18n{heliumCrashReportingTitle}</div>
+         <div class="cr-secondary-text label">
+--- a/chrome/browser/resources/tab_search/tab_search_item.ts
++++ b/chrome/browser/resources/tab_search/tab_search_item.ts
+@@ -216,8 +216,8 @@
+ 
+     // Show chrome:// if it's a chrome internal url
+     const protocol = new URL(normalizeURL(data.tab.url)).protocol;
+-    if (protocol === 'chrome:' || protocol === 'helium:') {
+-      this.$.secondaryTextInner.prepend(document.createTextNode('helium://'));
++    if (protocol === 'chrome:' || protocol === 'phermium:') {
++      this.$.secondaryTextInner.prepend(document.createTextNode('phermium://'));
+     }
+   }
+ 
+--- a/chrome/browser/shell_integration_linux.cc
++++ b/chrome/browser/shell_integration_linux.cc
+@@ -601,7 +601,7 @@
+ }
+ 
+ std::string GetIconName() {
+-  return "helium";
++  return "phermium";
+ }
+ 
+ base::FilePath GetSnapRealHome(base::Environment* env) {
+--- a/chrome/common/chrome_paths_linux.cc
++++ b/chrome/common/chrome_paths_linux.cc
+@@ -90,7 +90,7 @@
+         GetXDGDirectory(env.get(), kXdgConfigHomeEnvVar, kDotConfigDir);
+   }
+ 
+-  std::string data_dir_basename = "net.imput.helium";
++  std::string data_dir_basename = "phermium";
+   *result = config_dir.Append(data_dir_basename + GetChannelSuffixForDataDir());
+   return true;
+ }
+--- a/components/crash/core/app/crash_reporter_client.cc
++++ b/components/crash/core/app/crash_reporter_client.cc
+@@ -155,11 +155,7 @@
+   }
+ #endif
+ 
+-#if defined(OFFICIAL_BUILD)
+-  return "https://crash.helium.computer/crash";
+-#else
+   return std::string();
+-#endif
+ }
+ 
+ bool CrashReporterClient::ShouldRateLimitUploads() {
+--- /dev/null
++++ b/components/helium_onboarding/src/components/PhermiumLogo.svelte
+@@ -0,0 +1,16 @@
++<script lang="ts">
++    const { height }: { height: string } = $props();
++</script>
++
++<svg viewBox="-28 -28 56 56" style:height aria-hidden="true">
++    <path
++        d="M0.00 -20.50A20.5 20.5 0 0 1 19.56 -6.15
++            M17.75 10.25A20.5 20.5 0 0 1 -4.45 20.01
++            M-17.75 10.25A20.5 20.5 0 0 1 -15.10 -13.86"
++        fill="none"
++        stroke="currentColor"
++        stroke-width="12"
++        stroke-linecap="round"
++    />
++    <circle r="6.5" fill="#1470ff" />
++</svg>
+--- a/components/helium_onboarding/src/pages/Finish.svelte
++++ b/components/helium_onboarding/src/pages/Finish.svelte
+@@ -1,10 +1,10 @@
+ <script lang="ts">
+     import {
+         Button,
+-        HeliumLogo,
+         IconArrowLeft,
+         IconCheck,
+     } from "@imput/helium-prism";
++    import PhermiumLogo from "../components/PhermiumLogo.svelte";
+     import { s } from "../lib/strings";
+     import { setPref, openNewTab } from "../lib/browser";
+     import { currentPage, previousPage } from "../lib/onboarding-flow";
+@@ -26,7 +26,7 @@
+         <div id="finish-top">
+             <div id="finish-logo-text">
+                 <div id="finish-logo">
+-                    <HeliumLogo height="64px" />
++                    <PhermiumLogo height="64px" />
+                 </div>
+                 <div id="finish-text">
+                     <h1>{s.finish.title}</h1>
+--- a/components/helium_onboarding/src/pages/Welcome.svelte
++++ b/components/helium_onboarding/src/pages/Welcome.svelte
+@@ -2,11 +2,11 @@
+     import { flushSync, onMount } from "svelte";
+     import {
+         Button,
+-        HeliumLogo,
+         IconArrowRight,
+         IconCheck,
+         Link,
+     } from "@imput/helium-prism";
++    import PhermiumLogo from "../components/PhermiumLogo.svelte";
+     import { s } from "../lib/strings";
+     import { parseLocalizedString } from "../lib/i18n";
+     import { setPref, acceptLatestSchema, openNewTab } from "../lib/browser";
+@@ -70,7 +70,7 @@
+ 
+ {#if introLogoVisible}
+     <div id="welcome-logo-intro">
+-        <HeliumLogo height="84px" />
++        <PhermiumLogo height="84px" />
+     </div>
+ {/if}
+ 
+@@ -85,7 +85,7 @@
+         <div id="welcome-top">
+             <div id="welcome-logo-text">
+                 <div id="welcome-logo" class:visible={finalLogoVisible}>
+-                    <HeliumLogo height="48px" />
++                    <PhermiumLogo height="48px" />
+                 </div>
+                 <div id="welcome-text">
+                     <h1>
+@@ -121,6 +121,11 @@
+                 </p>
+ 
+                 <p>{s.welcome.footer}</p>
++
++                <p>
++                    {"Based on "}<Link href="https://helium.computer">Helium</Link>{", but not affiliated with it. "}
++                    {"The services, terms and privacy policy are Helium's."}
++                </p>
+             </div>
+         </div>
+     </div>
+--- a/components/omnibox/browser/builtin_provider.cc
++++ b/components/omnibox/browser/builtin_provider.cc
+@@ -49,7 +49,7 @@
+   const size_t kAboutSchemeLength = strlen(url::kAboutScheme);
+   const std::u16string kAbout =
+       base::StrCat({url::kAboutScheme16, url::kStandardSchemeSeparator16});
+-  const std::u16string embedderAbout = u"helium://";
++  const std::u16string embedderAbout = u"phermium://";
+ 
+   const int kUrl = ACMatchClassification::URL;
+   const int kMatch = kUrl | ACMatchClassification::MATCH;
+@@ -72,7 +72,7 @@
+     for (const std::u16string& url :
+          client_->GetBuiltinsToProvideAsUserTypes()) {
+       DCHECK(url.starts_with(u"chrome://"));
+-      AddBuiltinMatch(std::u16string(url).replace(0, 6, u"helium"),
++      AddBuiltinMatch(std::u16string(url).replace(0, 6, u"phermium"),
+                       std::u16string(), styles);
+     }
+   } else {
+--- a/components/url_formatter/url_fixer.cc
++++ b/components/url_formatter/url_fixer.cc
+@@ -40,7 +40,7 @@
+ 
+ // Hardcode these constants to avoid dependences on //chrome and //content.
+ const char kChromeUIScheme[] = "chrome";
+-const char kHeliumUIScheme[] = "helium";
++const char kHeliumUIScheme[] = "phermium";
+ const char kDevToolsScheme[] = "devtools";
+ const char kChromeUIDefaultHost[] = "version";
+ const char kViewSourceScheme[] = "view-source";
+--- a/components/url_formatter/url_formatter.cc
++++ b/components/url_formatter/url_formatter.cc
+@@ -628,7 +628,7 @@
+     std::u16string result = FormatUrlWithAdjustments(
+         url, format_types & ~kFormatReplaceChromeProtocol, unescape_rules,
+         new_parsed, prefix_end, adjustments);
+-    base::ReplaceFirstSubstringAfterOffset(&result, 0, u"chrome", u"helium");
++    base::ReplaceFirstSubstringAfterOffset(&result, 0, u"chrome", u"phermium");
+     return result;
+   }
+ 
+--- a/content/public/common/url_constants.h
++++ b/content/public/common/url_constants.h
+@@ -19,7 +19,7 @@
+ inline constexpr char kChromeDevToolsScheme[] = "devtools";
+ inline constexpr char kChromeErrorScheme[] = "chrome-error";
+ inline constexpr char kChromeUIScheme[] = "chrome";  // Used for WebUIs.
+-inline constexpr char kHeliumUIScheme[] = "helium";  // also used for webuis :3
++inline constexpr char kHeliumUIScheme[] = "phermium";  // also used for webuis :3
+ inline constexpr char kChromeNativeScheme[] = "chrome-native";
+ inline constexpr char kChromeUIUntrustedScheme[] = "chrome-untrusted";
+ inline constexpr char kViewSourceScheme[] = "view-source";
+--- a/media/audio/pulse/pulse_util.cc
++++ b/media/audio/pulse/pulse_util.cc
+@@ -37,8 +37,8 @@
+ constexpr char kBrowserDisplayName[] = "google-chrome";
+ #define PRODUCT_STRING "Google Chrome"
+ #else
+-constexpr char kBrowserDisplayName[] = "helium";
+-#define PRODUCT_STRING "Helium"
++constexpr char kBrowserDisplayName[] = "phermium";
++#define PRODUCT_STRING "Phermium"
+ #endif
+ 
+ #if defined(DLOPEN_PULSEAUDIO)

@@ -28,8 +28,8 @@ jobs:
           submodules: true
       - uses: actions/checkout@v4
         with:
-          path: phelium
-      - run: bash phelium/free-space.sh
+          path: phermium
+      - run: bash phermium/free-space.sh
       - uses: ./.github/actions/build
         id: build
         with:

@@ -1,0 +1,25 @@
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+CANVAS_DIMENSIONS, 256,
+NEW_PATH,
+PATH_COLOR_ARGB, 0xFF, 0x14, 0x16, 0x1B,
+CIRCLE, 128, 128, 128,
+NEW_PATH,
+PATH_COLOR_ARGB, 0xFF, 0xFF, 0xFF, 0xFF,
+STROKE, 39.50f,
+MOVE_TO, 128.00f, 60.53f,
+ARC_TO, 67.47f, 67.47f, 0, 0, 1, 192.36f, 107.75f,
+NEW_PATH,
+PATH_COLOR_ARGB, 0xFF, 0xFF, 0xFF, 0xFF,
+STROKE, 39.50f,
+MOVE_TO, 186.43f, 161.74f,
+ARC_TO, 67.47f, 67.47f, 0, 0, 1, 113.35f, 193.87f,
+NEW_PATH,
+PATH_COLOR_ARGB, 0xFF, 0xFF, 0xFF, 0xFF,
+STROKE, 39.50f,
+MOVE_TO, 69.57f, 161.74f,
+ARC_TO, 67.47f, 67.47f, 0, 0, 1, 78.28f, 82.38f,
+NEW_PATH,
+PATH_COLOR_ARGB, 0xFF, 0x14, 0x70, 0xFF,
+CIRCLE, 128, 128, 21.39f

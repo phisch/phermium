@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Renders the icon as PNGs and an SVG into this folder. Needs numpy and Pillow."""
+"""Renders the icon and the flat logo into this folder. Needs numpy and Pillow."""
 
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 OUT = Path(__file__).resolve().parent
 
@@ -27,6 +28,16 @@ SIZES = {
 BACKGROUND = (0x2C, 0x30, 0x38), (0x08, 0x09, 0x0C)
 BLADE = (255, 255, 255), (0x1A, 0x20, 0x30)
 NUCLEUS = (0x6C, 0xC0, 0xFF), (0x14, 0x70, 0xFF)
+
+# The flat logo has one color and no background. It fills a 56 unit canvas.
+FLAT = 56
+FLAT_RADIUS, FLAT_WIDTH, FLAT_CORE, FLAT_GAP = 20.5, 12, 6.5, 4.5
+FLAT_SWEEP = 120 - math.degrees(2 * math.asin((FLAT_WIDTH + FLAT_GAP) / 2 / FLAT_RADIUS))
+GRAY = (0x5F, 0x63, 0x68)
+
+LICENSE = """// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+"""
 
 
 def mix(a, b, t):
@@ -101,7 +112,77 @@ def svg():
 '''
 
 
+def flat_arcs():
+    """Start and end of the three blades, from the center."""
+    point = lambda deg: (FLAT_RADIUS * math.sin(math.radians(deg)), -FLAT_RADIUS * math.cos(math.radians(deg)))
+    return [(point(a), point(a + FLAT_SWEEP)) for a in (0, 120, 240)]
+
+
+def flat_png(size, color):
+    ss = 16
+    axis = ((np.arange(size * ss) + 0.5) / ss / size - 0.5) * FLAT
+    x, y = np.meshgrid(axis, axis)
+    r = np.hypot(x, y)
+    angle = (np.degrees(np.arctan2(y, x)) + 90) % 120
+    shape = (r <= FLAT_CORE) | ((abs(r - FLAT_RADIUS) <= FLAT_WIDTH / 2) & (angle <= FLAT_SWEEP))
+    for arc in flat_arcs():
+        for px, py in arc:
+            shape |= np.hypot(x - px, y - py) <= FLAT_WIDTH / 2
+    alpha = shape.reshape(size, ss, size, ss).mean(axis=(1, 3)) * 255
+    image = Image.new("RGBA", (size, size), color)
+    image.putalpha(Image.fromarray(alpha.round().astype(np.uint8)))
+    return image
+
+
+def flat_svg():
+    arcs = "".join(f"M{a:.2f} {b:.2f}A{FLAT_RADIUS} {FLAT_RADIUS} 0 0 1 {c:.2f} {d:.2f}" for (a, b), (c, d) in flat_arcs())
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="-28 -28 56 56">
+<path d="{arcs}" fill="none" stroke="currentColor" stroke-width="{FLAT_WIDTH}" stroke-linecap="round"/>
+<circle r="{FLAT_CORE}" fill="currentColor"/>
+</svg>
+'''
+
+
+def vector_icon(canvas, scale, background=None, blade=None, nucleus=None):
+    """Chromium's .icon format."""
+    argb = lambda c: ["PATH_COLOR_ARGB, 0xFF, " + ", ".join(f"0x{v:02X}" for v in c)] if c else []
+    number = lambda v: f"{v:.2f}f"
+    at = lambda p: f"{number(p[0] * scale + canvas / 2)}, {number(p[1] * scale + canvas / 2)}"
+    out = [f"CANVAS_DIMENSIONS, {canvas}"]
+    if background:
+        out += ["NEW_PATH", *argb(background), f"CIRCLE, {canvas // 2}, {canvas // 2}, {canvas // 2}"]
+    for start, end in flat_arcs():
+        radius = number(FLAT_RADIUS * scale)
+        out += ["NEW_PATH", *argb(blade), f"STROKE, {number(FLAT_WIDTH * scale)}", f"MOVE_TO, {at(start)}",
+                f"ARC_TO, {radius}, {radius}, 0, 0, 1, {at(end)}"]
+    out += ["NEW_PATH", *argb(nucleus), f"CIRCLE, {canvas // 2}, {canvas // 2}, {number(FLAT_CORE * scale)}"]
+    return LICENSE + "\n" + ",\n".join(out) + "\n"
+
+
+def wordmark(height, color, font):
+    font = ImageFont.truetype(font, round(height * 0.78))
+    font.set_variation_by_axes([500])
+    text = round(height * 1.2)
+    image = Image.new("RGBA", (text + math.ceil(font.getlength("Phermium")) + 2, height), (*color, 0))
+    logo = round(height * 0.88)
+    image.paste(flat_png(logo, color), (0, (height - logo) // 2))
+    ImageDraw.Draw(image).text((text, height / 2), "Phermium", fill=color, font=font, anchor="lm")
+    return image
+
+
 if __name__ == "__main__":
     for size in SIZES:
         png(size).save(OUT / f"{size}.png", optimize=True)
     (OUT / "phermium.svg").write_text(svg())
+
+    (OUT / "flat.svg").write_text(flat_svg())
+    (OUT / "flat.icon").write_text(vector_icon(FLAT, 1))
+    (OUT / "color.icon").write_text(
+        vector_icon(256, 256 / FLAT * 0.72, (0x14, 0x16, 0x1B), BLADE[0], NUCLEUS[1]))
+    for size in (16, 22, 32):
+        flat_png(size, GRAY).save(OUT / f"flat-{size}.png", optimize=True)
+    # Only when given a variable font with a weight axis.
+    if len(sys.argv) > 1:
+        for name, color in ("black", (0, 0, 0)), ("white", (255, 255, 255)):
+            for height in 32, 64:
+                wordmark(height, color, sys.argv[1]).save(OUT / f"wordmark-{name}-{height}.png", optimize=True)

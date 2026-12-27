@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Applies the phelium changes to a helium-linux checkout, before it is built."""
+"""Applies the Phermium changes to a helium-linux checkout, before it is built."""
 
 import shutil
 import sys
 from pathlib import Path
+
+from brand import brand
 
 ROOT = Path(__file__).resolve().parent
 
@@ -22,17 +24,19 @@ def main():
             sys.exit(f"{patch} is not in Helium's series, update drop.txt")
         series.remove(patch)
 
-    target = helium / "patches/phelium"
+    target = helium / "patches/phermium"
     target.mkdir()
     for patch in sorted((ROOT / "patches").glob("*.patch")):
         shutil.copy(patch, target)
-        series.append(f"phelium/{patch.name}")
+        series.append(f"phermium/{patch.name}")
     series_path.write_text("\n".join(series) + "\n")
 
     flags_path = helium / "flags.gn"
     flags = dict(line.split("=", 1) for line in lines(flags_path))
     flags |= dict(line.split("=", 1) for line in lines(ROOT / "flags.gn"))
     flags_path.write_text("".join(f"{k}={v}\n" for k, v in flags.items()))
+
+    brand(Path(sys.argv[1]))
 
 
 if __name__ == "__main__":

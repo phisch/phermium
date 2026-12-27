@@ -1,0 +1,18 @@
+// You can use, redistribute, and/or modify this source code under
+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+CANVAS_DIMENSIONS, 56,
+NEW_PATH,
+STROKE, 12.00f,
+MOVE_TO, 28.00f, 7.50f,
+ARC_TO, 20.50f, 20.50f, 0, 0, 1, 47.56f, 21.85f,
+NEW_PATH,
+STROKE, 12.00f,
+MOVE_TO, 45.75f, 38.25f,
+ARC_TO, 20.50f, 20.50f, 0, 0, 1, 23.55f, 48.01f,
+NEW_PATH,
+STROKE, 12.00f,
+MOVE_TO, 10.25f, 38.25f,
+ARC_TO, 20.50f, 20.50f, 0, 0, 1, 12.90f, 14.14f,
+NEW_PATH,
+CIRCLE, 28, 28, 6.50f

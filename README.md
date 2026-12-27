@@ -1,14 +1,22 @@
-# phelium
+<div align="center">
+  <img src="icon/phermium.svg" alt="" width="128">
+  <h1>Phermium</h1>
+</div>
 
-Personal, unofficial builds of the [Helium](https://github.com/imputnet/helium)
-browser for Linux x86_64. Not affiliated with Helium, please don't report
-issues of these builds there.
+A browser for Linux x86_64, based on
+[Helium](https://github.com/imputnet/helium). Not affiliated with Helium,
+please report issues here and not there.
 
 ## Changes
 
 - Chromecast discovery works again: mDNS and DIAL are enabled, and the page
   context menu has its Cast item.
 - Themes can set the color of the active tab with `active_tab`.
+- Vertical tabs: the address bar lines up with the page, the toolbar has more
+  and even spacing, and the outline of the page is complete.
+- Own name, icon and profile folder (`~/.config/phermium`). Helium's services,
+  partners and terms keep their name, as they are still Helium's.
+- No crash reports are sent to Helium.
 
 ## How it works
 
@@ -19,6 +27,7 @@ issues of these builds there.
 - `drop.txt`: patches of Helium to leave out
 - `patches/`: patches to apply after Helium's
 - `flags.gn`: GN flags to override
+- `brand.py`: renames the browser and puts in the files from `icon/`
 
 The build runs on GitHub's standard runners, split over several jobs.
 
