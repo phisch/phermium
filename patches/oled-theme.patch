@@ -1,0 +1,233 @@
+# A black theme for OLED screens in the color picker
+
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -7493,6 +7493,9 @@
+       <message name="IDS_NTP_COLORS_BLACK" desc="A color option in the customization menu on the New Tab Page.">
+         Black
+       </message>
++      <message name="IDS_NTP_COLORS_OLED" desc="A color option in the customization menu on the New Tab Page. A black theme for OLED screens.">
++        OLED black
++      </message>
+       <message name="IDS_NTP_COLORS_BEIGE_AND_WHITE" desc="A color option in the customization menu on the New Tab Page.">
+         Beige and white
+       </message>
+--- a/chrome/browser/ui/color/helium_chrome_color_mixer.cc
++++ b/chrome/browser/ui/color/helium_chrome_color_mixer.cc
+@@ -13,6 +13,7 @@
+ #include "ui/color/color_provider_key.h"
+ #include "ui/color/color_recipe.h"
+ #include "ui/color/color_transform.h"
++#include "ui/color/oled_theme.h"
+ 
+ namespace {
+ 
+@@ -95,6 +96,12 @@
+   }
+ }
+ 
++void AddOledThemeColors(ui::ColorMixer& mixer) {
++  // The tabs use this too.
++  mixer[kColorLocationBarBackground] = {ui::kColorSysOmniboxContainer};
++  mixer[kColorNewTabPageBackground] = {SK_ColorBLACK};
++}
++
+ // Used if the contrast is increased in the system settings, except on platforms
+ // where the system also provides the colors. Everything keeps the colors of the
+ // current theme, but text is as readable as possible, and the active tab has an
+@@ -170,6 +177,9 @@
+   }
+ 
+   AddDefaultThemeColors(mixer, key, dark_mode);
++  if (dark_mode && ui::IsOledTheme(key)) {
++    AddOledThemeColors(mixer);
++  }
+   if (ShouldApplyHighContrastColors(key)) {
+     AddHighContrastColors(mixer, dark_mode);
+   }
+--- a/chrome/browser/ui/webui/cr_components/theme_color_picker/customize_chrome_colors.cc
++++ b/chrome/browser/ui/webui/cr_components/theme_color_picker/customize_chrome_colors.cc
+@@ -11,6 +11,7 @@
+ #include "chrome/browser/new_tab_page/chrome_colors/selected_colors_info.h"
+ #include "ui/base/mojom/themes.mojom.h"
+ #include "ui/color/color_provider_utils.h"
++#include "ui/color/oled_theme.h"
+ #include "ui/gfx/color_utils.h"
+ 
+ namespace {
+@@ -39,9 +40,13 @@
+         std::make_index_sequence<std::size(kCustomizeChromeColorIds)>{});
+ 
+ const decltype(kDynamicCustomizeChromeColors) kDynamicCustomizeChromeColors =
+-    std::array<DynamicColorInfo, 13>{
++    std::array<DynamicColorInfo, 14>{
+         // ID 0 reserved for other colors.
+         // ID 1 reserved for grayscale theme.
++        DynamicColorInfo(/*id=*/15,
++                         ui::kOledThemeUserColor,
++                         IDS_NTP_COLORS_OLED,
++                         ui::mojom::BrowserColorVariant::kNeutral),
+         DynamicColorInfo(/*id=*/2,
+                          SkColorSetRGB(140, 171, 228),
+                          IDS_NTP_COLORS_BLUE,
+--- a/chrome/browser/ui/webui/cr_components/theme_color_picker/customize_chrome_colors.h
++++ b/chrome/browser/ui/webui/cr_components/theme_color_picker/customize_chrome_colors.h
+@@ -47,7 +47,7 @@
+   ui::mojom::BrowserColorVariant variant;
+ };
+ 
+-extern const std::array<DynamicColorInfo, 13> kDynamicCustomizeChromeColors;
++extern const std::array<DynamicColorInfo, 14> kDynamicCustomizeChromeColors;
+ 
+ SkColor HueToSkColor(float hue);
+ 
+--- a/chrome/browser/ui/webui/cr_components/theme_color_picker/theme_color_picker_handler.cc
++++ b/chrome/browser/ui/webui/cr_components/theme_color_picker/theme_color_picker_handler.cc
+@@ -25,6 +25,7 @@
+ #include "ui/color/color_provider.h"
+ #include "ui/color/color_provider_key.h"
+ #include "ui/color/dynamic_color/palette_factory.h"
++#include "ui/color/oled_theme.h"
+ #include "ui/native_theme/native_theme.h"
+ 
+ namespace {
+@@ -58,6 +59,11 @@
+   color->base = is_dark_mode ? color_palette->secondary().get(50)
+                              : color_palette->primary().get(80);
+   color->variant = color_info.variant;
++  if (color_info.color == ui::kOledThemeUserColor) {
++    color->foreground = SK_ColorBLACK;
++    color->background = SkColorSetRGB(0xBA, 0xC3, 0xFF);
++    color->base = SkColorSetRGB(0x20, 0x20, 0x20);
++  }
+   return color;
+ }
+ }  // namespace
+@@ -109,6 +115,12 @@
+     ui::mojom::BrowserColorVariant variant) {
+   theme_service_->SetUserColorAndBrowserColorVariant(seed_color, variant);
+   theme_service_->UseDeviceTheme(false);
++  // The OLED theme is only black in dark mode.
++  if (seed_color == ui::kOledThemeUserColor &&
++      !theme_service_->BrowserUsesDarkColors()) {
++    theme_service_->SetBrowserColorScheme(
++        ThemeService::BrowserColorScheme::kDark);
++  }
+   MaybeIncrementSeedColorChangeCount();
+ }
+ 
+--- a/ui/color/BUILD.gn
++++ b/ui/color/BUILD.gn
+@@ -49,6 +49,7 @@
+   sources = [
+     "color_provider_key.cc",
+     "color_provider_key.h",
++    "oled_theme.h",
+     "system_theme.h",
+   ]
+ 
+--- /dev/null
++++ b/ui/color/oled_theme.h
+@@ -0,0 +1,26 @@
++// Copyright 2026 The Phermium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#ifndef UI_COLOR_OLED_THEME_H_
++#define UI_COLOR_OLED_THEME_H_
++
++#include "third_party/skia/include/core/SkColor.h"
++#include "ui/color/color_provider_key.h"
++
++namespace ui {
++
++// The OLED theme is stored as this user color with the neutral variant.
++inline constexpr SkColor kOledThemeUserColor = SK_ColorBLACK;
++
++// Whether the OLED theme is used. It has the colors of the gray default theme,
++// but its surfaces are black in dark mode.
++inline bool IsOledTheme(const ColorProviderKey& key) {
++  return key.user_color_source == ColorProviderKey::UserColorSource::kAccent &&
++         key.user_color == kOledThemeUserColor &&
++         key.scheme_variant == ColorProviderKey::SchemeVariant::kNeutral;
++}
++
++}  // namespace ui
++
++#endif  // UI_COLOR_OLED_THEME_H_
+--- a/ui/color/ref_color_mixer.cc
++++ b/ui/color/ref_color_mixer.cc
+@@ -18,6 +18,7 @@
+ #include "ui/color/color_recipe.h"
+ #include "ui/color/dynamic_color/palette.h"
+ #include "ui/color/dynamic_color/palette_factory.h"
++#include "ui/color/oled_theme.h"
+ #include "ui/gfx/color_palette.h"
+ 
+ namespace ui {
+@@ -299,7 +300,7 @@
+   // to retrieve the system accent color on Windows).
+   // TODO(tluk): Investigate guaranteeing the user_color is defined when kAccent
+   // is set.
+-  if (!key.user_color.has_value() ||
++  if (!key.user_color.has_value() || IsOledTheme(key) ||
+       key.user_color_source == ColorProviderKey::UserColorSource::kBaseline ||
+       key.user_color_source == ColorProviderKey::UserColorSource::kGrayscale) {
+     AddBaselinePalette(provider, key.color_mode);
+--- a/ui/color/sys_color_mixer.cc
++++ b/ui/color/sys_color_mixer.cc
+@@ -13,6 +13,7 @@
+ #include "ui/color/color_provider_key.h"
+ #include "ui/color/color_recipe.h"
+ #include "ui/color/color_transform.h"
++#include "ui/color/oled_theme.h"
+ 
+ namespace ui {
+ 
+@@ -119,6 +120,31 @@
+                                                 : kColorRefNeutral92};
+ }
+ 
++// Black surfaces, and raised surfaces that are only slightly lighter.
++void AddOledSysColorOverrides(ColorMixer& mixer) {
++  constexpr SkColor kRaised = SkColorSetRGB(0x12, 0x12, 0x12);
++  constexpr SkColor kHighlighted = SkColorSetRGB(0x20, 0x20, 0x20);
++
++  for (const ColorId id :
++       {kColorSysSurface, kColorSysSurfaceContainerLowest,
++        kColorSysSurfaceContainerLow, kColorSysHeader, kColorSysHeaderInactive,
++        kColorSysBaseContainer}) {
++    mixer[id] = {SK_ColorBLACK};
++  }
++  for (const ColorId id :
++       {kColorSysSurface1, kColorSysSurface2, kColorSysSurfaceContainer,
++        kColorSysSurfaceContainerHigh, kColorSysBase}) {
++    mixer[id] = {kRaised};
++  }
++  for (const ColorId id :
++       {kColorSysSurface3, kColorSysSurface4, kColorSysSurface5,
++        kColorSysSurfaceContainerHighest, kColorSysBaseContainerElevated,
++        kColorSysHeaderContainer, kColorSysHeaderContainerInactive,
++        kColorSysOmniboxContainer}) {
++    mixer[id] = {kHighlighted};
++  }
++}
++
+ }  // namespace
+ 
+ void AddSysColorMixer(ColorProvider* provider, const ColorProviderKey& key) {
+@@ -422,7 +448,13 @@
+ 
+   // If grayscale is specified the design intention is to apply the grayscale
+   // overrides over the baseline palette.
+-  if (key.user_color_source == ColorProviderKey::UserColorSource::kGrayscale) {
++  if (IsOledTheme(key)) {
++    AddGrayscaleSysColorOverrides(mixer, key);
++    if (dark_mode) {
++      AddOledSysColorOverrides(mixer);
++    }
++  } else if (key.user_color_source ==
++             ColorProviderKey::UserColorSource::kGrayscale) {
+     AddGrayscaleSysColorOverrides(mixer, key);
+   } else if (key.user_color_source ==
+                  ColorProviderKey::UserColorSource::kAccent &&

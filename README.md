@@ -16,7 +16,10 @@ please report issues here and not there.
   This can be turned off in the settings, under Appearance.
 - Vertical tabs: the address bar lines up with the page, and the outline of the
   page is complete.
+- Vertical tabs: more space at the sides, and a new tab button with a
+  background. The button can be turned back in the settings, under Appearance.
 - All layouts: more and even spacing around the tabs and the address bar.
+- "OLED black" theme in the customize panel.
 - Own name, icon and profile folder (`~/.config/phermium`). Helium's services,
   partners and terms keep their name, as they are still Helium's.
 - No crash reports are sent to Helium.

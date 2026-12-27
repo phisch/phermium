@@ -1,0 +1,27 @@
+# Vertical tabs: more space at the sides, between that of Helium and Chromium
+
+--- a/chrome/browser/ui/layout_constants.cc
++++ b/chrome/browser/ui/layout_constants.cc
+@@ -203,7 +203,7 @@
+     case LayoutConstant::kVerticalTabMinWidth:
+       return spacious ? 32 : 30;
+     case LayoutConstant::kVerticalTabStripHorizontalPadding:
+-      return GetLayoutConstant(LayoutConstant::kHeliumBasePadding) * 2;
++      return 8;
+     case LayoutConstant::kVerticalTabStripUncollapsedVerticalPadding:
+       return spacious ? 12 : 6;
+     case LayoutConstant::kVerticalTabStripCollapsedVerticalPadding:
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -2053,6 +2053,11 @@
+ 
+   gfx::Insets interior_margin =
+       GetLayoutInsets(LayoutInset::TOOLBAR_INTERIOR_MARGIN);
++  if (IsVerticalLayout() && !IsVerticalTabsRightAligned()) {
++    // Line up with the vertical tabs.
++    interior_margin.set_left(
++        GetLayoutConstant(LayoutConstant::kVerticalTabStripHorizontalPadding));
++  }
+ 
+   if (app_menu_button_) {
+     const bool expanded = app_menu_button_->IsLabelPresentAndVisible();
