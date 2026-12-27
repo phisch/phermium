@@ -22,7 +22,7 @@
  
  namespace {
  
-@@ -95,6 +96,33 @@
+@@ -95,6 +96,40 @@
    }
  }
  
@@ -30,9 +30,9 @@
 +  // The address bar is only an outline until it's hovered or focused.
 +  mixer[kColorLocationBarBackground] = {kColorToolbar};
 +  mixer[kColorLocationBarBackgroundHovered] = {ui::kColorSysBase};
-+  mixer[kColorLocationBarOutline] = {SkColorSetRGB(0x33, 0x33, 0x33)};
-+  mixer[kColorLocationBarOutlineHovered] = {SkColorSetRGB(0x4D, 0x4D, 0x4D)};
-+  mixer[kColorLocationBarOutlineFocused] = {SkColorSetRGB(0x8A, 0x8A, 0x8A)};
++  mixer[kColorLocationBarOutline] = {ui::kOledOutline};
++  mixer[kColorLocationBarOutlineHovered] = {ui::kOledOutlineHovered};
++  mixer[kColorLocationBarOutlineFocused] = {ui::kOledOutlineActive};
 +
 +  // The same goes for the tabs.
 +  mixer[kColorTabBackgroundActiveFrameActive] = {kColorToolbar};
@@ -45,8 +45,15 @@
 +                               kColorTabBackgroundSelectedHoverFrameInactive}) {
 +    mixer[id] = {ui::kColorSysBase};
 +  }
-+  mixer[kColorTabThemeOutlineActive] = {SkColorSetRGB(0x66, 0x66, 0x66)};
-+  mixer[kColorVerticalNewTabButtonOutline] = {kColorLocationBarOutline};
++  mixer[kColorTabThemeOutlineActive] = {ui::kOledOutlineActive};
++  mixer[kColorVerticalNewTabButtonOutline] = {ui::kOledOutline};
++
++  // The page and the pinned tabs.
++  mixer[kColorToolbarContentAreaSeparator] = {ui::kOledOutline};
++  mixer[kColorMultiContentsViewInactiveContentOutline] = {ui::kOledOutline};
++  mixer[kColorMultiContentsViewActiveContentOutline] = {
++      ui::kOledOutlineActive};
++  mixer[kColorStatusBubbleShadow] = {ui::kOledOutline};
 +
 +  mixer[kColorNewTabPageBackground] = {SK_ColorBLACK};
 +  // The shortcuts use this too.
@@ -56,7 +63,7 @@
  // Used if the contrast is increased in the system settings, except on platforms
  // where the system also provides the colors. Everything keeps the colors of the
  // current theme, but text is as readable as possible, and the active tab has an
-@@ -170,6 +198,9 @@
+@@ -170,6 +205,9 @@
    }
  
    AddDefaultThemeColors(mixer, key, dark_mode);
@@ -165,7 +172,7 @@
 +
 +  if (dark_mode && IsOledTheme(key)) {
 +    // Shadows can't be seen on black.
-+    mixer[kColorBubbleBorder] = {SkColorSetRGB(0x40, 0x40, 0x40)};
++    mixer[kColorBubbleBorder] = {kOledOutlineHovered};
 +    mixer[kColorMenuBackground] = {kColorSysBase};
 +    mixer[kColorMenuSelectionBackground] = GetResultingPaintColor(
 +        kColorSysStateHoverOnSubtle, kColorMenuBackground);
@@ -176,7 +183,7 @@
  }  // namespace ui
 --- /dev/null
 +++ b/ui/color/oled_theme.h
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,31 @@
 +// Copyright 2026 The Phermium Authors
 +// You can use, redistribute, and/or modify this source code under
 +// the terms of the GPL-3.0 license that can be found in the LICENSE file.
@@ -188,6 +195,11 @@
 +#include "ui/color/color_provider_key.h"
 +
 +namespace ui {
++
++// All outlines of the theme use one of these.
++inline constexpr SkColor kOledOutline = SkColorSetRGB(0x33, 0x33, 0x33);
++inline constexpr SkColor kOledOutlineHovered = SkColorSetRGB(0x4D, 0x4D, 0x4D);
++inline constexpr SkColor kOledOutlineActive = SkColorSetRGB(0x80, 0x80, 0x80);
 +
 +// The OLED theme is stored as this user color with the neutral variant.
 +inline constexpr SkColor kOledThemeUserColor = SK_ColorBLACK;

@@ -1,0 +1,360 @@
+# The outline of a page without a frame has rounded corners, and is drawn as a single line
+
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -3256,8 +3256,8 @@
+   public_deps = [ ":multi_contents_view" ]
+   deps = [
+     ":browser_view_header",
++    ":contents_container_outline",
+     ":contents_container_view",
+-    ":contents_separator",
+     ":contents_web_view",
+     ":custom_floating_corner",
+     ":multi_contents_background_view",
+@@ -3270,6 +3270,7 @@
+     ":scrim_view",
+     ":themed_background",
+     "//base",
++    "//base:i18n",
+     "//chrome/browser:browser_process",
+     "//chrome/browser/actor/ui:actor_overlay_web_view",
+     "//chrome/browser/profiles:profile",
+@@ -3279,6 +3280,7 @@
+     "//chrome/browser/ui/color:color_headers",
+     "//chrome/browser/ui/read_anything:views",
+     "//chrome/browser/ui/tabs:tab_strip",
++    "//chrome/browser/ui/views/helium:frame_corner_radius",
+     "//chrome/browser/ui/views/new_tab_footer",
+     "//chrome/browser/ui/views/toolbar",
+     "//chrome/common:constants",
+--- a/chrome/browser/ui/views/frame/contents_container_outline.cc
++++ b/chrome/browser/ui/views/frame/contents_container_outline.cc
+@@ -4,6 +4,8 @@
+ 
+ #include "chrome/browser/ui/views/frame/contents_container_outline.h"
+ 
++#include <utility>
++
+ #include "base/i18n/rtl.h"
+ #include "third_party/skia/include/core/SkMatrix.h"
+ #include "third_party/skia/include/core/SkPath.h"
+@@ -97,6 +99,24 @@
+   SchedulePaint();
+ }
+ 
++void ContentsContainerOutline::SetSides(bool top,
++                                        bool leading,
++                                        bool bottom,
++                                        bool trailing) {
++  if (base::i18n::IsRTL()) {
++    std::swap(leading, trailing);
++  }
++  constexpr float kHidden = kCornerRadius + kHighlightThickness;
++  const auto outsets =
++      gfx::OutsetsF::TLBR(top ? 0 : kHidden, leading ? 0 : kHidden,
++                         bottom ? 0 : kHidden, trailing ? 0 : kHidden);
++  if (hidden_side_outsets_ == outsets) {
++    return;
++  }
++  hidden_side_outsets_ = outsets;
++  SchedulePaint();
++}
++
+ void ContentsContainerOutline::UpdateState(bool is_active,
+                                            bool is_highlighted) {
+   UpdateState(is_highlighted, GetColor(is_active, is_highlighted));
+@@ -121,6 +141,7 @@
+   gfx::RectF local_bounds(GetLocalBounds());
+   const float half_thickness = GetThickness(is_highlighted_) / 2.0f;
+   local_bounds.Inset(half_thickness);
++  local_bounds.Outset(hidden_side_outsets_);
+ 
+   const gfx::RoundedCornersF corner_radii(
+       corner_radii_.upper_left() - half_thickness,
+--- a/chrome/browser/ui/views/frame/contents_container_outline.h
++++ b/chrome/browser/ui/views/frame/contents_container_outline.h
+@@ -8,6 +8,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "base/scoped_observation.h"
+ #include "chrome/browser/ui/color/chrome_color_id.h"
++#include "ui/gfx/geometry/outsets_f.h"
+ #include "ui/gfx/geometry/rounded_corners_f.h"
+ #include "ui/views/view.h"
+ #include "ui/views/view_observer.h"
+@@ -38,6 +39,8 @@
+   bool is_highlighted() const { return is_highlighted_; }
+ 
+   void SetCornerRadii(const gfx::RoundedCornersF& radii);
++  // Sets which sides are outlined, all of them by default.
++  void SetSides(bool top, bool leading, bool bottom, bool trailing);
+   void UpdateState(bool is_active, bool is_highlighted);
+   void UpdateState(bool is_highlighted, ui::ColorId stroke_color);
+ 
+@@ -52,6 +55,8 @@
+   bool is_highlighted_ = false;
+   ui::ColorId stroke_color_ = kColorMultiContentsViewInactiveContentOutline;
+   gfx::RoundedCornersF corner_radii_{kCornerRadius};
++  // Moves the sides without an outline out of view.
++  gfx::OutsetsF hidden_side_outsets_;
+   base::ScopedObservation<views::View, views::ViewObserver>
+       view_bounds_observer_{this};
+ };
+--- a/chrome/browser/ui/views/frame/multi_contents_view.cc
++++ b/chrome/browser/ui/views/frame/multi_contents_view.cc
+@@ -9,6 +9,7 @@
+ #include <utility>
+ 
+ #include "base/check_deref.h"
++#include "base/i18n/rtl.h"
+ #include "base/notreached.h"
+ #include "build/build_config.h"
+ #include "chrome/browser/actor/ui/actor_overlay_web_view.h"
+@@ -21,8 +22,8 @@
+ #include "chrome/browser/ui/tabs/tab_strip_model.h"
+ #include "chrome/browser/ui/view_ids.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/frame/contents_container_outline.h"
+ #include "chrome/browser/ui/views/frame/contents_container_view.h"
+-#include "chrome/browser/ui/views/frame/contents_separator.h"
+ #include "chrome/browser/ui/views/frame/contents_web_view.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_background_view.h"
+ #include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
+@@ -32,6 +33,7 @@
+ #include "chrome/browser/ui/views/frame/safe_invoke/safe_invoke.h"
+ #include "chrome/browser/ui/views/frame/scrim_view.h"
+ #include "chrome/browser/ui/views/frame/themed_background.h"
++#include "chrome/browser/ui/views/helium/frame_corner_radius.h"
+ #include "chrome/browser/ui/views/new_tab_footer/footer_web_view.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "chrome/common/pref_names.h"
+@@ -71,9 +73,7 @@
+ }  // namespace
+ 
+ void MultiContentsView::ContentsSeparators::Reset() {
+-  top_separator = nullptr;
+-  leading_separator = nullptr;
+-  trailing_separator = nullptr;
++  outline = nullptr;
+   leading_side_chrome_attached = false;
+   trailing_side_chrome_attached = false;
+ }
+@@ -114,20 +114,12 @@
+           *drop_target_view_, *delegate_, g_browser_process->local_state(),
+           browser_view_->browser()->GetTabStripModel());
+ 
+-  contents_separators_.top_separator =
+-      AddChildView(ContentsSeparator::CreateLayerBasedContentsSeparator());
+-  contents_separators_.top_separator->SetProperty(
+-      views::kElementIdentifierKey, kContentsSeparatorTopEdgeElementId);
+-
+-  contents_separators_.leading_separator =
+-      AddChildView(ContentsSeparator::CreateLayerBasedContentsSeparator());
+-  contents_separators_.leading_separator->SetProperty(
+-      views::kElementIdentifierKey, kContentsSeparatorLeadingEdgeElementId);
+-
+-  contents_separators_.trailing_separator =
+-      AddChildView(ContentsSeparator::CreateLayerBasedContentsSeparator());
+-  contents_separators_.trailing_separator->SetProperty(
+-      views::kElementIdentifierKey, kContentsSeparatorTrailingEdgeElementId);
++  contents_separators_.outline = AddChildView(
++      std::make_unique<ContentsContainerOutline>(/*mini_toolbar=*/nullptr));
++  contents_separators_.outline->SetCornerRadii(
++      gfx::RoundedCornersF(GetGenericFrameRadius()));
++  contents_separators_.outline->UpdateState(
++      /*is_highlighted=*/false, kColorToolbarContentAreaSeparatorSolid);
+ 
+   // Create the view that will house the Lens overlay. This view is visible but
+   // transparent view that is used as a container for the Lens overlay WebView.
+@@ -243,7 +235,8 @@
+   background_view_->SetRoundedCorners(radii);
+ 
+   if (!IsInSplitView()) {
+-    GetActiveContentsContainerView()->SetRoundedCorners(radii);
++    GetActiveContentsContainerView()->SetRoundedCorners(
++        GetFramelessContentsRadii());
+     GetInactiveContentsContainerView()->SetRoundedCorners(
+         gfx::RoundedCornersF());
+   }
+@@ -501,6 +494,41 @@
+   return edges;
+ }
+ 
++MultiContentsView::AttachedChromeEdges MultiContentsView::GetSeparatorEdges()
++    const {
++  if (IsInSplitView() || ShouldUseRoundedFrame()) {
++    return {};
++  }
++  return {
++      .top = contents_separators_.should_show_top,
++      .leading = contents_separators_.leading_side_chrome_attached ||
++                 drop_target_view_->side() ==
++                     MultiContentsDropTargetView::DropSide::START,
++      .trailing = contents_separators_.trailing_side_chrome_attached ||
++                  drop_target_view_->side() ==
++                      MultiContentsDropTargetView::DropSide::END,
++  };
++}
++
++gfx::RoundedCornersF MultiContentsView::GetFramelessContentsRadii() const {
++  gfx::RoundedCornersF radii = GetBackgroundRadii();
++  const AttachedChromeEdges edges = GetSeparatorEdges();
++  if (!edges.top) {
++    return radii;
++  }
++  // The contents are inside the outline.
++  constexpr int kThickness = ContentsContainerOutline::kThickness;
++  const float radius = GetGenericFrameRadius() - kThickness;
++  const bool is_rtl = base::i18n::IsRTL();
++  if (is_rtl ? edges.trailing : edges.leading) {
++    radii.set_upper_left(radius);
++  }
++  if (is_rtl ? edges.leading : edges.trailing) {
++    radii.set_upper_right(radius);
++  }
++  return radii;
++}
++
+ void MultiContentsView::OnWebContentsFocused(views::WebView* web_view) {
+   if (IsInSplitView()) {
+     // Check whether the widget is visible as otherwise during browser hide,
+@@ -567,7 +595,8 @@
+   const bool should_use_rounded_frame = ShouldUseRoundedFrame();
+   const AttachedChromeEdges attached_chrome = GetAttachedChromeEdges();
+   const bool show_background = drop_target_view_->GetVisible() || is_in_split ||
+-                               should_use_rounded_frame;
++                               should_use_rounded_frame ||
++                               GetSeparatorEdges().top;
+   layouts.child_layouts.emplace_back(background_view_.get(), show_background,
+                                      available_space);
+ 
+@@ -753,8 +782,7 @@
+     if (IsInSplitView() || should_use_rounded_frame || zen_mode) {
+       top_margin = attached_chrome.TopInset();
+     } else if (contents_separators_.should_show_top) {
+-      top_margin =
+-          contents_separators_.top_separator->GetPreferredSize().height();
++      top_margin = ContentsContainerOutline::kThickness;
+     }
+     drop_target_bounds.Inset(gfx::Insets().set_top(top_margin));
+   }
+@@ -766,56 +794,19 @@
+ gfx::Rect MultiContentsView::CalculateSeparatorLayouts(
+     const gfx::Rect& available_space,
+     views::ProposedLayout::ChildLayoutList& child_layouts) const {
+-  if (IsInSplitView() || ShouldUseRoundedFrame()) {
+-    child_layouts.emplace_back(contents_separators_.top_separator.get(), false,
+-                               gfx::Rect());
+-    child_layouts.emplace_back(contents_separators_.leading_separator.get(),
+-                               false, gfx::Rect());
+-    child_layouts.emplace_back(contents_separators_.trailing_separator.get(),
+-                               false, gfx::Rect());
+-    return available_space;
+-  }
+-
+-  const int width = available_space.width();
+-  const int height = available_space.height();
+-
+-  const int separator_height =
+-      contents_separators_.should_show_top
+-          ? contents_separators_.top_separator->GetPreferredSize().height()
+-          : 0;
+-  child_layouts.emplace_back(
+-      contents_separators_.top_separator.get(),
+-      contents_separators_.should_show_top,
+-      gfx::Rect(available_space.origin(), {width, separator_height}));
+-
+-  const bool should_show_leading =
+-      contents_separators_.leading_side_chrome_attached ||
+-      drop_target_view_->side() == MultiContentsDropTargetView::DropSide::START;
+-  const int leading_separator_width =
+-      should_show_leading
+-          ? contents_separators_.leading_separator->GetPreferredSize().width()
+-          : 0;
+-  child_layouts.emplace_back(
+-      contents_separators_.leading_separator.get(), should_show_leading,
+-      gfx::Rect(available_space.origin(), {leading_separator_width, height}));
++  const AttachedChromeEdges edges = GetSeparatorEdges();
++  contents_separators_.outline->SetSides(edges.top, edges.leading,
++                                         /*bottom=*/false, edges.trailing);
++  child_layouts.emplace_back(contents_separators_.outline.get(),
++                             edges.top || edges.leading || edges.trailing,
++                             available_space);
+ 
+-  const bool should_show_trailing =
+-      contents_separators_.trailing_side_chrome_attached ||
+-      drop_target_view_->side() == MultiContentsDropTargetView::DropSide::END;
+-
+-  const int trailing_separator_width =
+-      should_show_trailing
+-          ? contents_separators_.trailing_separator->GetPreferredSize().width()
+-          : 0;
+-  child_layouts.emplace_back(
+-      contents_separators_.trailing_separator.get(), should_show_trailing,
+-      gfx::Rect(available_space.right() - trailing_separator_width,
+-                available_space.y(), trailing_separator_width, height));
+-
+-  return gfx::Rect(available_space.x() + leading_separator_width,
+-                   available_space.y() + separator_height,
+-                   width - trailing_separator_width - leading_separator_width,
+-                   height - separator_height);
++  constexpr int kThickness = ContentsContainerOutline::kThickness;
++  gfx::Rect remaining_space = available_space;
++  remaining_space.Inset(gfx::Insets::TLBR(
++      edges.top ? kThickness : 0, edges.leading ? kThickness : 0, 0,
++      edges.trailing ? kThickness : 0));
++  return remaining_space;
+ }
+ 
+ MultiContentsView::ViewSizes MultiContentsView::GetViewSizes(
+@@ -955,7 +946,7 @@
+         (is_single_contents_view && should_round_single_contents);
+     if (!should_round_contents) {
+       contents_container_view->SetRoundedCorners(
+-          is_active ? GetBackgroundRadii() : gfx::RoundedCornersF());
++          is_active ? GetFramelessContentsRadii() : gfx::RoundedCornersF());
+     }
+     contents_container_view->UpdateBorderAndOverlay(
+         is_in_split, should_round_contents, is_active,
+--- a/chrome/browser/ui/views/frame/multi_contents_view.h
++++ b/chrome/browser/ui/views/frame/multi_contents_view.h
+@@ -25,6 +25,7 @@
+ #include "ui/views/view.h"
+ 
+ class BrowserView;
++class ContentsContainerOutline;
+ class ContentsWebView;
+ class MultiContentsBackgroundView;
+ class MultiContentsDropTargetView;
+@@ -229,13 +230,13 @@
+   FRIEND_TEST_ALL_PREFIXES(MultiContentsViewBrowserTest,
+                            TrailingSeparatorLayout);
+ 
+-  // Encapsulates the views required to draw a separator around contents.
++  // Encapsulates the state required to draw a separator around contents.
+   struct ContentsSeparators {
+     void Reset();
+ 
+-    raw_ptr<views::View> top_separator = nullptr;
+-    raw_ptr<views::View> leading_separator = nullptr;
+-    raw_ptr<views::View> trailing_separator = nullptr;
++    // A single view, because separate ones would be snapped to different pixels
++    // with fractional display scaling.
++    raw_ptr<ContentsContainerOutline> outline = nullptr;
+ 
+     bool should_show_top = false;
+     bool leading_side_chrome_attached = false;
+@@ -292,6 +293,13 @@
+   int GetMinViewSize(gfx::Rect available_space) const;
+ 
+   AttachedChromeEdges GetAttachedChromeEdges() const;
++
++  // Returns the edges that have a separator. There are none if the contents have
++  // a frame.
++  AttachedChromeEdges GetSeparatorEdges() const;
++
++  // Returns the radii of the contents if they don't have a frame.
++  gfx::RoundedCornersF GetFramelessContentsRadii() const;
+   bool IsTopChromeAttachedForBorder() const;
+ 
+   void UpdateContentsBorderAndOverlay() const;

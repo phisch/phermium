@@ -41,6 +41,7 @@ Themes can use these keys in `colors`, in addition to Chromium's:
 | `omnibox_hover_background`, `omnibox_hover_outline` | Address bar on hover |
 | `omnibox_focus_outline` | Focused address bar. Its background is Chromium's `omnibox_background` |
 | `menu_background` | Menus |
+| `page_outline` | Outline of the page and of the pinned tabs |
 | `popup_outline` | Outline of menus and other popups |
 | `ntp_shortcut_background` | Shortcuts on the new tab page |
 

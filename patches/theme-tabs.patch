@@ -1,3 +1,5 @@
+# Themes can set the background and outline of tabs, the new tab button and the page
+
 --- a/chrome/browser/themes/browser_theme_pack.cc
 +++ b/chrome/browser/themes/browser_theme_pack.cc
 @@ -107,7 +107,7 @@
@@ -5,7 +7,7 @@
  // images (which are cached), if you changed how missing values are
  // generated, or if you changed any constants.
 -const int kThemePackVersion = 106002;
-+const int kThemePackVersion = 106003;
++const int kThemePackVersion = 106004;
  
  // IDs that are in the DataPack won't clash with the positive integer
  // uint16_t. kHeaderID should always have the maximum value because we want the
@@ -36,6 +38,14 @@
          {"ntp_background", TP::COLOR_NTP_BACKGROUND},
          {"ntp_header", TP::COLOR_NTP_HEADER},
          {"ntp_link", TP::COLOR_NTP_LINK},
+@@ -261,6 +267,7 @@
+         {"omnibox_idle_background", TP::COLOR_OMNIBOX_IDLE_BACKGROUND},
+         {"omnibox_idle_outline", TP::COLOR_OMNIBOX_IDLE_OUTLINE},
+         {"omnibox_text", TP::COLOR_OMNIBOX_TEXT},
++        {"page_outline", TP::COLOR_PAGE_OUTLINE},
+         {"popup_outline", TP::COLOR_POPUP_OUTLINE},
+         {"tab_background_text", TP::COLOR_TAB_FOREGROUND_INACTIVE_FRAME_ACTIVE},
+         {"tab_background_text_inactive",
 --- a/chrome/browser/themes/custom_theme_supplier.cc
 +++ b/chrome/browser/themes/custom_theme_supplier.cc
 @@ -172,7 +172,12 @@
@@ -51,7 +61,17 @@
        {TP::COLOR_NTP_BACKGROUND, kColorNewTabPageBackground},
        {TP::COLOR_NTP_HEADER, kColorNewTabPageHeader},
        {TP::COLOR_NTP_LINK, kColorNewTabPageLink},
-@@ -201,6 +206,8 @@
+@@ -188,6 +193,9 @@
+       {TP::COLOR_OMNIBOX_HOVER_OUTLINE, kColorLocationBarOutlineHovered},
+       {TP::COLOR_OMNIBOX_IDLE_BACKGROUND, kColorLocationBarBackground},
+       {TP::COLOR_OMNIBOX_IDLE_OUTLINE, kColorLocationBarOutline},
++      {TP::COLOR_PAGE_OUTLINE, kColorMultiContentsViewInactiveContentOutline},
++      {TP::COLOR_PAGE_OUTLINE, kColorToolbarContentAreaSeparator},
++      {TP::COLOR_PAGE_OUTLINE, kColorToolbarContentAreaSeparatorSolid},
+       {TP::COLOR_POPUP_OUTLINE, ui::kColorBubbleBorder},
+       {TP::COLOR_TAB_BACKGROUND_INACTIVE_FRAME_ACTIVE,
+        kColorTabBackgroundInactiveFrameActive},
+@@ -201,6 +209,8 @@
         kColorTabForegroundInactiveFrameActive},
        {TP::COLOR_TAB_FOREGROUND_INACTIVE_FRAME_INACTIVE,
         kColorTabForegroundInactiveFrameInactive},
@@ -60,7 +80,7 @@
        {TP::COLOR_TAB_THROBBER_SPINNING, kColorTabThrobber},
        {TP::COLOR_TAB_THROBBER_WAITING, kColorTabThrobberPreconnect},
        {TP::COLOR_TOOLBAR, kColorToolbar},
-@@ -220,7 +227,8 @@
+@@ -220,7 +230,8 @@
      }
    }
  
@@ -70,7 +90,7 @@
    if (GetColor(TP::COLOR_OMNIBOX_IDLE_BACKGROUND, &color) &&
        !GetColor(TP::COLOR_OMNIBOX_HOVER_BACKGROUND, &color)) {
      mixer[kColorLocationBarBackgroundHovered] = {kColorLocationBarBackground};
-@@ -229,6 +237,10 @@
+@@ -229,6 +240,10 @@
        !GetColor(TP::COLOR_OMNIBOX_HOVER_OUTLINE, &color)) {
      mixer[kColorLocationBarOutlineHovered] = {kColorLocationBarOutline};
    }
@@ -95,7 +115,15 @@
      COLOR_NTP_BACKGROUND,
      COLOR_NTP_LINK,
      COLOR_NTP_HEADER,
-@@ -60,6 +64,8 @@
+@@ -49,6 +53,7 @@
+     COLOR_OMNIBOX_IDLE_BACKGROUND,
+     COLOR_OMNIBOX_IDLE_OUTLINE,
+     COLOR_OMNIBOX_TEXT,
++    COLOR_PAGE_OUTLINE,
+     COLOR_POPUP_OUTLINE,
+     COLOR_TAB_BACKGROUND_ACTIVE_FRAME_ACTIVE,
+     COLOR_TAB_BACKGROUND_INACTIVE_FRAME_ACTIVE,
+@@ -60,6 +65,8 @@
      COLOR_TAB_FOREGROUND_INACTIVE_FRAME_ACTIVE_INCOGNITO,
      COLOR_TAB_FOREGROUND_INACTIVE_FRAME_INACTIVE,
      COLOR_TAB_FOREGROUND_INACTIVE_FRAME_INACTIVE_INCOGNITO,
@@ -120,7 +148,7 @@
    E_CPONLY(kColorTabstripScrollContainerShadow) \
 --- a/chrome/browser/ui/color/helium_chrome_color_mixer.cc
 +++ b/chrome/browser/ui/color/helium_chrome_color_mixer.cc
-@@ -177,6 +177,15 @@
+@@ -184,6 +184,15 @@
    // Only visible if the contrast is increased.
    mixer[kColorTabOutline] = {SK_ColorTRANSPARENT};
  
@@ -248,7 +276,7 @@
    const float stroke_width = scale;
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
-@@ -3167,6 +3167,8 @@
+@@ -3166,6 +3166,8 @@
      "//chrome/browser/ui/navigator",
      "//chrome/browser/ui/tabs:tab_strip",
      "//chrome/browser/ui/views/frame:browser_view_header",
