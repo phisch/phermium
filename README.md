@@ -12,7 +12,7 @@ please report issues here and not there.
 - Chromecast discovery works again: mDNS and DIAL are enabled, and the page
   context menu has its Cast item.
 - More theme colors, see [Theme colors](#theme-colors).
-- Menus have an outline.
+- Menus and the address bar popup have an outline.
 - Classic layout: the active tab is connected to the toolbar, like in Chromium.
   This can be turned off in the settings, under Appearance.
 - Vertical tabs: the address bar lines up with the page, and the outline of the
