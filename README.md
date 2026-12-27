@@ -19,6 +19,8 @@ please report issues here and not there.
   page is complete.
 - Vertical tabs: more space at the sides, and a new tab button with a
   background. The button can be turned back in the settings, under Appearance.
+- Vertical tabs: the page keeps a rounded corner next to the tabs when its frame is
+  turned off.
 - All layouts: more and even spacing around the tabs and the address bar.
 - "OLED black" theme in the customize panel.
 - Own name, icon and profile folder (`~/.config/phermium`). Helium's services,
@@ -31,13 +33,19 @@ Themes can use these keys in `colors`, in addition to Chromium's:
 
 | Key | Color |
 | --- | --- |
-| `active_tab` | Active tab |
+| `active_tab`, `active_tab_outline` | Active tab |
+| `background_tab_outline` | Other tabs. Their background is Chromium's `background_tab` |
+| `hover_tab`, `hover_tab_outline` | Other tabs on hover |
+| `new_tab_button`, `new_tab_button_outline` | New tab button below vertical tabs |
 | `omnibox_idle_background`, `omnibox_idle_outline` | Address bar |
 | `omnibox_hover_background`, `omnibox_hover_outline` | Address bar on hover |
 | `omnibox_focus_outline` | Focused address bar. Its background is Chromium's `omnibox_background` |
 | `menu_background` | Menus |
 | `popup_outline` | Outline of menus and other popups |
 | `ntp_shortcut_background` | Shortcuts on the new tab page |
+
+For a tab or button that is only an outline, give it the background color of what
+is behind it.
 
 ## How it works
 

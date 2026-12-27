@@ -22,7 +22,7 @@
  
  namespace {
  
-@@ -95,6 +96,28 @@
+@@ -95,6 +96,33 @@
    }
  }
  
@@ -34,14 +34,19 @@
 +  mixer[kColorLocationBarOutlineHovered] = {SkColorSetRGB(0x4D, 0x4D, 0x4D)};
 +  mixer[kColorLocationBarOutlineFocused] = {SkColorSetRGB(0x8A, 0x8A, 0x8A)};
 +
-+  for (const ui::ColorId id : {kColorTabBackgroundActiveFrameActive,
-+                               kColorTabBackgroundActiveFrameInactive,
++  // The same goes for the tabs.
++  mixer[kColorTabBackgroundActiveFrameActive] = {kColorToolbar};
++  mixer[kColorTabBackgroundActiveFrameInactive] = {kColorToolbar};
++  for (const ui::ColorId id : {kColorTabBackgroundInactiveHoverFrameActive,
++                               kColorTabBackgroundInactiveHoverFrameInactive,
 +                               kColorTabBackgroundSelectedFrameActive,
 +                               kColorTabBackgroundSelectedFrameInactive,
 +                               kColorTabBackgroundSelectedHoverFrameActive,
 +                               kColorTabBackgroundSelectedHoverFrameInactive}) {
-+    mixer[id] = {ui::kColorSysOmniboxContainer};
++    mixer[id] = {ui::kColorSysBase};
 +  }
++  mixer[kColorTabThemeOutlineActive] = {SkColorSetRGB(0x66, 0x66, 0x66)};
++  mixer[kColorVerticalNewTabButtonOutline] = {kColorLocationBarOutline};
 +
 +  mixer[kColorNewTabPageBackground] = {SK_ColorBLACK};
 +  // The shortcuts use this too.
@@ -51,7 +56,7 @@
  // Used if the contrast is increased in the system settings, except on platforms
  // where the system also provides the colors. Everything keeps the colors of the
  // current theme, but text is as readable as possible, and the active tab has an
-@@ -170,6 +193,9 @@
+@@ -170,6 +198,9 @@
    }
  
    AddDefaultThemeColors(mixer, key, dark_mode);

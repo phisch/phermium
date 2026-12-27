@@ -1,0 +1,535 @@
+--- a/chrome/browser/themes/browser_theme_pack.cc
++++ b/chrome/browser/themes/browser_theme_pack.cc
+@@ -107,7 +107,7 @@
+ // changed default theme assets, if you need themes to recreate their generated
+ // images (which are cached), if you changed how missing values are
+ // generated, or if you changed any constants.
+-const int kThemePackVersion = 106002;
++const int kThemePackVersion = 106003;
+ 
+ // IDs that are in the DataPack won't clash with the positive integer
+ // uint16_t. kHeaderID should always have the maximum value because we want the
+@@ -235,6 +235,7 @@
+ constexpr StringToIdTable<TP::OverwritableByUserThemeProperty>
+     kOverwritableColorTable[] = {
+         {"active_tab", TP::COLOR_TAB_BACKGROUND_ACTIVE_FRAME_ACTIVE},
++        {"active_tab_outline", TP::COLOR_TAB_OUTLINE_ACTIVE},
+         {"background_tab", TP::COLOR_TAB_BACKGROUND_INACTIVE_FRAME_ACTIVE},
+         {"background_tab_inactive",
+          TP::COLOR_TAB_BACKGROUND_INACTIVE_FRAME_INACTIVE},
+@@ -242,13 +243,18 @@
+          TP::COLOR_TAB_BACKGROUND_INACTIVE_FRAME_ACTIVE_INCOGNITO},
+         {"background_tab_incognito_inactive",
+          TP::COLOR_TAB_BACKGROUND_INACTIVE_FRAME_INACTIVE_INCOGNITO},
++        {"background_tab_outline", TP::COLOR_TAB_OUTLINE_INACTIVE},
+         {"bookmark_text", TP::COLOR_BOOKMARK_TEXT},
+         {"button_background", TP::COLOR_CONTROL_BUTTON_BACKGROUND},
+         {"frame", TP::COLOR_FRAME_ACTIVE},
+         {"frame_inactive", TP::COLOR_FRAME_INACTIVE},
+         {"frame_incognito", TP::COLOR_FRAME_ACTIVE_INCOGNITO},
+         {"frame_incognito_inactive", TP::COLOR_FRAME_INACTIVE_INCOGNITO},
++        {"hover_tab", TP::COLOR_HOVER_TAB},
++        {"hover_tab_outline", TP::COLOR_HOVER_TAB_OUTLINE},
+         {"menu_background", TP::COLOR_MENU_BACKGROUND},
++        {"new_tab_button", TP::COLOR_NEW_TAB_BUTTON},
++        {"new_tab_button_outline", TP::COLOR_NEW_TAB_BUTTON_OUTLINE},
+         {"ntp_background", TP::COLOR_NTP_BACKGROUND},
+         {"ntp_header", TP::COLOR_NTP_HEADER},
+         {"ntp_link", TP::COLOR_NTP_LINK},
+--- a/chrome/browser/themes/custom_theme_supplier.cc
++++ b/chrome/browser/themes/custom_theme_supplier.cc
+@@ -172,7 +172,12 @@
+       {TP::COLOR_CONTROL_BUTTON_BACKGROUND, kColorCaptionButtonBackground},
+       {TP::COLOR_FRAME_ACTIVE, ui::kColorFrameActive},
+       {TP::COLOR_FRAME_INACTIVE, ui::kColorFrameInactive},
++      {TP::COLOR_HOVER_TAB, kColorTabBackgroundInactiveHoverFrameActive},
++      {TP::COLOR_HOVER_TAB, kColorTabBackgroundInactiveHoverFrameInactive},
++      {TP::COLOR_HOVER_TAB_OUTLINE, kColorTabThemeOutlineHovered},
+       {TP::COLOR_MENU_BACKGROUND, ui::kColorMenuBackground},
++      {TP::COLOR_NEW_TAB_BUTTON, kColorVerticalNewTabButtonBackground},
++      {TP::COLOR_NEW_TAB_BUTTON_OUTLINE, kColorVerticalNewTabButtonOutline},
+       {TP::COLOR_NTP_BACKGROUND, kColorNewTabPageBackground},
+       {TP::COLOR_NTP_HEADER, kColorNewTabPageHeader},
+       {TP::COLOR_NTP_LINK, kColorNewTabPageLink},
+@@ -201,6 +206,8 @@
+        kColorTabForegroundInactiveFrameActive},
+       {TP::COLOR_TAB_FOREGROUND_INACTIVE_FRAME_INACTIVE,
+        kColorTabForegroundInactiveFrameInactive},
++      {TP::COLOR_TAB_OUTLINE_ACTIVE, kColorTabThemeOutlineActive},
++      {TP::COLOR_TAB_OUTLINE_INACTIVE, kColorTabThemeOutlineInactive},
+       {TP::COLOR_TAB_THROBBER_SPINNING, kColorTabThrobber},
+       {TP::COLOR_TAB_THROBBER_WAITING, kColorTabThrobberPreconnect},
+       {TP::COLOR_TOOLBAR, kColorToolbar},
+@@ -220,7 +227,8 @@
+     }
+   }
+ 
+-  // Without hover colors, the address bar doesn't change on hover.
++  // Without hover colors, the address bar and tab outlines don't change on
++  // hover.
+   if (GetColor(TP::COLOR_OMNIBOX_IDLE_BACKGROUND, &color) &&
+       !GetColor(TP::COLOR_OMNIBOX_HOVER_BACKGROUND, &color)) {
+     mixer[kColorLocationBarBackgroundHovered] = {kColorLocationBarBackground};
+@@ -229,6 +237,10 @@
+       !GetColor(TP::COLOR_OMNIBOX_HOVER_OUTLINE, &color)) {
+     mixer[kColorLocationBarOutlineHovered] = {kColorLocationBarOutline};
+   }
++  if (GetColor(TP::COLOR_TAB_OUTLINE_INACTIVE, &color) &&
++      !GetColor(TP::COLOR_HOVER_TAB_OUTLINE, &color)) {
++    mixer[kColorTabThemeOutlineHovered] = {kColorTabThemeOutlineInactive};
++  }
+ 
+   if (GetColor(TP::COLOR_MENU_BACKGROUND, &color)) {
+     mixer[ui::kColorMenuItemBackgroundSelected] = ui::GetResultingPaintColor(
+--- a/chrome/browser/themes/theme_properties.h
++++ b/chrome/browser/themes/theme_properties.h
+@@ -36,7 +36,11 @@
+     COLOR_FRAME_ACTIVE_INCOGNITO,
+     COLOR_FRAME_INACTIVE,
+     COLOR_FRAME_INACTIVE_INCOGNITO,
++    COLOR_HOVER_TAB,
++    COLOR_HOVER_TAB_OUTLINE,
+     COLOR_MENU_BACKGROUND,
++    COLOR_NEW_TAB_BUTTON,
++    COLOR_NEW_TAB_BUTTON_OUTLINE,
+     COLOR_NTP_BACKGROUND,
+     COLOR_NTP_LINK,
+     COLOR_NTP_HEADER,
+@@ -60,6 +64,8 @@
+     COLOR_TAB_FOREGROUND_INACTIVE_FRAME_ACTIVE_INCOGNITO,
+     COLOR_TAB_FOREGROUND_INACTIVE_FRAME_INACTIVE,
+     COLOR_TAB_FOREGROUND_INACTIVE_FRAME_INACTIVE_INCOGNITO,
++    COLOR_TAB_OUTLINE_ACTIVE,
++    COLOR_TAB_OUTLINE_INACTIVE,
+     COLOR_TOOLBAR,
+     COLOR_TOOLBAR_BUTTON_ICON,
+     COLOR_TOOLBAR_TEXT,
+--- a/chrome/browser/ui/color/chrome_color_id.h
++++ b/chrome/browser/ui/color/chrome_color_id.h
+@@ -1097,6 +1097,11 @@
+   E_CPONLY(kColorTabGroupEphemeralHeaderForegroundFrameActive) \
+   E_CPONLY(kColorTabGroupEphemeralHeaderForegroundFrameInactive) \
+   E_CPONLY(kColorTabOutline) \
++  E_CPONLY(kColorTabThemeOutlineActive) \
++  E_CPONLY(kColorTabThemeOutlineHovered) \
++  E_CPONLY(kColorTabThemeOutlineInactive) \
++  E_CPONLY(kColorVerticalNewTabButtonBackground) \
++  E_CPONLY(kColorVerticalNewTabButtonOutline) \
+   E_CPONLY(kColorTabStrokeFrameActive) \
+   E_CPONLY(kColorTabStrokeFrameInactive) \
+   E_CPONLY(kColorTabstripScrollContainerShadow) \
+--- a/chrome/browser/ui/color/helium_chrome_color_mixer.cc
++++ b/chrome/browser/ui/color/helium_chrome_color_mixer.cc
+@@ -177,6 +177,15 @@
+   // Only visible if the contrast is increased.
+   mixer[kColorTabOutline] = {SK_ColorTRANSPARENT};
+ 
++  // Only visible if a theme sets them.
++  mixer[kColorTabThemeOutlineActive] = {SK_ColorTRANSPARENT};
++  mixer[kColorTabThemeOutlineHovered] = {SK_ColorTRANSPARENT};
++  mixer[kColorTabThemeOutlineInactive] = {SK_ColorTRANSPARENT};
++  mixer[kColorVerticalNewTabButtonOutline] = {SK_ColorTRANSPARENT};
++
++  mixer[kColorVerticalNewTabButtonBackground] = {
++      kColorTabBackgroundActiveFrameActive};
++
+   // The status bubble looks like the address bar, with the text of the active
+   // tab. kColorStatusBubbleShadow is the color of its outline.
+   mixer[kColorStatusBubbleBackgroundFrameActive] = {
+--- a/chrome/browser/ui/color/linux/native_chrome_color_mixer_linux.cc
++++ b/chrome/browser/ui/color/linux/native_chrome_color_mixer_linux.cc
+@@ -137,6 +137,8 @@
+       GetActiveTabBackgroundColorTransform(ui::kColorFrameActive);
+   mixer[kColorTabBackgroundActiveFrameInactive] =
+       GetActiveTabBackgroundColorTransform(ui::kColorFrameInactive);
++  mixer[kColorVerticalNewTabButtonBackground] = {
++      kColorTabBackgroundActiveFrameActive};
+   mixer[kColorTabForegroundActiveFrameActive] = ui::BlendForMinContrast(
+       kColorOmniboxText, kColorTabBackgroundActiveFrameActive);
+   mixer[kColorTabForegroundActiveFrameInactive] = ui::BlendForMinContrast(
+--- a/chrome/browser/ui/views/frame/browser_root_view.cc
++++ b/chrome/browser/ui/views/frame/browser_root_view.cc
+@@ -32,6 +32,8 @@
+ #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/browser_widget.h"
++#include "chrome/browser/ui/views/helium/connected_tabs.h"
++#include "chrome/browser/ui/views/tabs/tab_group_underline.h"
+ #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "components/omnibox/browser/autocomplete_classifier.h"
+ #include "components/omnibox/browser/autocomplete_match.h"
+@@ -56,6 +58,7 @@
+ #include "ui/compositor/layer_tree_owner.h"
+ #include "ui/compositor/paint_recorder.h"
+ #include "ui/views/view.h"
++#include "ui/views/view_utils.h"
+ #include "url/url_constants.h"
+ 
+ #if BUILDFLAG(ENABLE_PLUGINS)
+@@ -184,6 +187,25 @@
+   return browser_defaults::kScrollEventChangesTab;
+ }
+ 
++// Keeps `canvas`, which has the coordinates of `target`, from painting over the
++// tab group lines in `view`.
++void ExcludeTabGroupLines(gfx::Canvas* canvas,
++                          const views::View* view,
++                          const views::View* target) {
++  for (const views::View* const child : view->children()) {
++    if (!child->GetVisible()) {
++      continue;
++    }
++    if (views::IsViewClass<TabGroupUnderline>(child)) {
++      gfx::RectF bounds(child->GetLocalBounds());
++      views::View::ConvertRectToTarget(child, target, &bounds);
++      canvas->ClipRect(bounds, SkClipOp::kDifference);
++    } else {
++      ExcludeTabGroupLines(canvas, child, target);
++    }
++  }
++}
++
+ }  // namespace
+ 
+ BrowserRootView::DropInfo::DropInfo() = default;
+@@ -448,7 +470,13 @@
+   // offset from the widget by a few DIPs, which is troublesome for computing a
+   // subpixel offset when using fractional scale factors.  So we're forced to
+   // put this drawing in the BrowserRootView.
+-  if (!browser_view_->ShouldDrawTabStrokes() ||
++  const SkColor connected_tab_outline_color =
++      phermium::GetConnectedTabOutlineColor(
++          phermium::HasConnectedTabs(browser_view_->browser()),
++          *GetColorProvider());
++  const bool has_connected_tab_outline =
++      SkColorGetA(connected_tab_outline_color) != SK_AlphaTRANSPARENT;
++  if ((!browser_view_->ShouldDrawTabStrokes() && !has_connected_tab_outline) ||
+       !browser_view_->IsToolbarVisible() ||
+       !browser_view_->ShouldDrawTabStrip() || browser_view_->IsFullscreen()) {
+     return;
+@@ -509,21 +537,34 @@
+     }
+   }
+ 
++  if (has_connected_tab_outline) {
++    ExcludeTabGroupLines(canvas, tab_strip_view, this);
++  }
++
+   canvas->UndoDeviceScaleFactor();
+ 
+   const auto* widget = GetWidget();
+   CHECK(widget, base::NotFatalUntil::M162);
+ 
+   const SkColor toolbar_top_separator_color =
+-      widget->GetColorProvider()->GetColor(
+-          GetWidget()->ShouldPaintAsActive()
+-              ? kColorToolbarTopSeparatorFrameActive
+-              : kColorToolbarTopSeparatorFrameInactive);
++      has_connected_tab_outline
++          ? connected_tab_outline_color
++          : widget->GetColorProvider()->GetColor(
++                GetWidget()->ShouldPaintAsActive()
++                    ? kColorToolbarTopSeparatorFrameActive
++                    : kColorToolbarTopSeparatorFrameInactive);
+ 
+   cc::PaintFlags flags;
+   flags.setColor(toolbar_top_separator_color);
+   flags.setAntiAlias(true);
+ 
++  if (has_connected_tab_outline) {
++    // The toolbar has no rounded corners.
++    flags.setStyle(cc::PaintFlags::kFill_Style);
++    canvas->DrawRect(gfx::RectF(x, bottom - scale, width, scale), flags);
++    return;
++  }
++
+   // Outset the rectangle and corner radius by half the stroke width
+   // to draw an outer stroke.
+   const float stroke_width = scale;
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -3167,6 +3167,8 @@
+     "//chrome/browser/ui/navigator",
+     "//chrome/browser/ui/tabs:tab_strip",
+     "//chrome/browser/ui/views/frame:browser_view_header",
++    "//chrome/browser/ui/views/helium:connected_tabs",
++    "//chrome/browser/ui/views/tabs:tab_group",
+     "//chrome/browser/ui/views/toolbar",
+     "//components/omnibox/browser",
+     "//components/tabs:public",
+--- a/chrome/browser/ui/views/helium/connected_tabs.cc
++++ b/chrome/browser/ui/views/helium/connected_tabs.cc
+@@ -59,6 +59,16 @@
+       color_provider.GetColor(kColorTabBackgroundActiveFrameActive), frame);
+ }
+ 
++SkColor GetConnectedTabOutlineColor(bool connected_tabs,
++                                    const ui::ColorProvider& color_provider) {
++  // The outline for increased contrast is only around the tab.
++  if (!connected_tabs || SkColorGetA(color_provider.GetColor(
++                             kColorTabOutline)) != SK_AlphaTRANSPARENT) {
++    return SK_ColorTRANSPARENT;
++  }
++  return color_provider.GetColor(kColorTabThemeOutlineActive);
++}
++
+ SkColor GetLocationBarColor(bool connected_tabs,
+                             const ui::ColorProvider& color_provider) {
+   const SkColor location_bar =
+--- a/chrome/browser/ui/views/helium/connected_tabs.h
++++ b/chrome/browser/ui/views/helium/connected_tabs.h
+@@ -27,11 +27,15 @@
+ // that of detached tabs, whose shape is wider.
+ int GetConnectedTabExtraPadding();
+ 
+-// The color of the toolbar, which connected tabs share. It always stands out
+-// from the frame when tabs are connected.
++// The color of the toolbar, which connected tabs share.
+ SkColor GetToolbarColor(bool connected_tabs,
+                         const ui::ColorProvider& color_provider);
+ 
++// The color of the line around a connected active tab, which continues along the
++// top of the toolbar. It's transparent if there is none.
++SkColor GetConnectedTabOutlineColor(bool connected_tabs,
++                                    const ui::ColorProvider& color_provider);
++
+ // The color of the location bar, which stands out from the toolbar.
+ SkColor GetLocationBarColor(bool connected_tabs,
+                             const ui::ColorProvider& color_provider);
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -658,6 +658,16 @@
+   return delegate_->GetHoverOpacity();
+ }
+ 
++SkColor HorizontalTabStyleViews::GetConnectedOutlineColor() const {
++  const auto* const color_provider = delegate_->GetView()->GetColorProvider();
++  return color_provider
++             ? phermium::GetConnectedTabOutlineColor(
++                   phermium::HasConnectedTabs(
++                       delegate_->GetBrowserWindowInterface()),
++                   *color_provider)
++             : SK_ColorTRANSPARENT;
++}
++
+ int HorizontalTabStyleViews::GetStrokeThickness() const {
+   // The tab group line goes around a connected active tab.
+   if (delegate_->IsActive() && delegate_->GetGroup().has_value() &&
+@@ -665,7 +675,10 @@
+       phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
+     return TabGroupStyle::GetUnderlineStrokeThickness();
+   }
+-  return 0;
++  return delegate_->IsActive() &&
++                 SkColorGetA(GetConnectedOutlineColor()) != SK_AlphaTRANSPARENT
++             ? 1
++             : 0;
+ }
+ 
+ SkPath HorizontalTabStyleViews::GetOverlinePath(float scale) const {
+@@ -774,8 +787,11 @@
+ 
+   const auto* widget = delegate_->GetView()->GetWidget();
+   CHECK(widget, base::NotFatalUntil::M162);
++  const SkColor connected_outline_color = GetConnectedOutlineColor();
+   const SkColor tab_stroke_color =
+-      (delegate_->IsPinned() && !delegate_->IsActive() &&
++      SkColorGetA(connected_outline_color) != SK_AlphaTRANSPARENT
++          ? connected_outline_color
++      : (delegate_->IsPinned() && !delegate_->IsActive() &&
+        tabs::IsNewHorizontalPinnedTabStylingEnabled())
+           ? GetTabSeparatorColor()
+           : widget->GetColorProvider()->GetColor(
+@@ -810,8 +826,14 @@
+                          delegate_->GetView()->GetLocalBounds(), scale),
+                      flags);
+   }
+-  PaintTabOutline(canvas, fill_path, scale, selection_state,
+-                  delegate_->GetView()->GetColorProvider());
++  // The outline of a connected active tab is open at the bottom, see
++  // PaintBackgroundStroke().
++  if (selection_state != TabStyle::TabSelectionState::kActive ||
++      SkColorGetA(GetConnectedOutlineColor()) == SK_AlphaTRANSPARENT) {
++    PaintTabOutline(canvas, fill_path, scale, selection_state,
++                    GetHoverAnimationValue(),
++                    delegate_->GetView()->GetColorProvider());
++  }
+ 
+   BrowserWindowInterface* const browser_window =
+       fill_id.has_value() ? delegate_->GetBrowserWindowInterface() : nullptr;
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h
+@@ -53,6 +53,10 @@
+   // Returns the color for the separator.
+   SkColor GetTabSeparatorColor() const;
+ 
++  // Returns the color of the line around a connected active tab, which is
++  // transparent if there is none.
++  SkColor GetConnectedOutlineColor() const;
++
+   // Painting helper functions:
+   SkColor GetCurrentTabBackgroundColor(
+       TabStyle::TabSelectionState selection_state,
+--- a/chrome/browser/ui/views/tabs/common/split_tab_view.cc
++++ b/chrome/browser/ui/views/tabs/common/split_tab_view.cc
+@@ -129,14 +129,14 @@
+           GetInsets().top() / 2.0;
+       canvas->DrawRoundRect(GetContentsBounds(), corner_radius, flags);
+       const auto selection = tab->GetSelectionState();
+-      if (selection != TabStyle::TabSelectionState::kInactive) {
+-        gfx::ScopedCanvas scoped_canvas(canvas);
+-        const auto path = SkPath::RRect(SkRRect::MakeRectXY(
+-            gfx::RectToSkRect(GetContentsBounds()), corner_radius,
+-            corner_radius));
+-        canvas->ClipPath(path, true);
+-        PaintTabOutline(canvas, path, 1.0f, selection, GetColorProvider());
+-      }
++      gfx::ScopedCanvas scoped_canvas(canvas);
++      const auto path = SkPath::RRect(
++          SkRRect::MakeRectXY(gfx::RectToSkRect(GetContentsBounds()),
++                              corner_radius, corner_radius));
++      canvas->ClipPath(path, true);
++      PaintTabOutline(canvas, path, 1.0f, selection,
++                      static_cast<float>(GetHoverAnimationValue()),
++                      GetColorProvider());
+     }
+   }
+ 
+--- a/chrome/browser/ui/views/tabs/common/tab_outline.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_outline.cc
+@@ -9,25 +9,56 @@
+ #include "third_party/skia/include/core/SkColor.h"
+ #include "third_party/skia/include/core/SkPath.h"
+ #include "ui/color/color_provider.h"
++#include "ui/gfx/animation/tween.h"
+ #include "ui/gfx/canvas.h"
+ 
++namespace {
++
++SkColor GetThemeOutlineColor(TabStyle::TabSelectionState selection_state,
++                             float hover_value,
++                             const ui::ColorProvider& color_provider) {
++  switch (selection_state) {
++    case TabStyle::TabSelectionState::kActive:
++      return color_provider.GetColor(kColorTabThemeOutlineActive);
++    case TabStyle::TabSelectionState::kSelected:
++      return color_provider.GetColor(kColorTabThemeOutlineHovered);
++    case TabStyle::TabSelectionState::kInactive:
++      return gfx::Tween::ColorValueBetween(
++          hover_value, color_provider.GetColor(kColorTabThemeOutlineInactive),
++          color_provider.GetColor(kColorTabThemeOutlineHovered));
++  }
++}
++
++}  // namespace
++
+ void PaintTabOutline(gfx::Canvas* canvas,
+                      const SkPath& path,
+                      float scale,
+                      TabStyle::TabSelectionState selection_state,
++                     float hover_value,
+                      const ui::ColorProvider* color_provider) {
+-  if (!color_provider ||
+-      selection_state == TabStyle::TabSelectionState::kInactive) {
++  if (!color_provider) {
+     return;
+   }
+-  const SkColor color = color_provider->GetColor(kColorTabOutline);
+-  if (SkColorGetA(color) == SK_AlphaTRANSPARENT) {
+-    return;
++
++  SkColor color = color_provider->GetColor(kColorTabOutline);
++  int thickness = 1;
++  if (SkColorGetA(color) != SK_AlphaTRANSPARENT) {
++    // Increased contrast. The active tab has a thicker outline than other
++    // selected tabs.
++    if (selection_state == TabStyle::TabSelectionState::kInactive) {
++      return;
++    }
++    if (selection_state == TabStyle::TabSelectionState::kActive) {
++      thickness = 2;
++    }
++  } else {
++    color = GetThemeOutlineColor(selection_state, hover_value, *color_provider);
++    if (SkColorGetA(color) == SK_AlphaTRANSPARENT) {
++      return;
++    }
+   }
+ 
+-  // The active tab has a thicker outline than other selected tabs.
+-  const int thickness =
+-      selection_state == TabStyle::TabSelectionState::kActive ? 2 : 1;
+   cc::PaintFlags flags;
+   flags.setAntiAlias(true);
+   flags.setColor(color);
+--- a/chrome/browser/ui/views/tabs/common/tab_outline.h
++++ b/chrome/browser/ui/views/tabs/common/tab_outline.h
+@@ -17,14 +17,16 @@
+ class ColorProvider;
+ }  // namespace ui
+ 
+-// Paints an outline inside of active and selected tabs, if the colors have one.
+-// This is only the case if the contrast is increased in the system settings.
++// Paints an outline inside of a tab, if the colors have one. This is only the
++// case if the theme sets one, or if the contrast is increased in the system
++// settings. `hover_value` is the progress of the hover animation.
+ // `canvas` has to be in physical pixels and clipped to `path`, the shape of the
+ // tab.
+ void PaintTabOutline(gfx::Canvas* canvas,
+                      const SkPath& path,
+                      float scale,
+                      TabStyle::TabSelectionState selection_state,
++                     float hover_value,
+                      const ui::ColorProvider* color_provider);
+ 
+ #endif  // CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_OUTLINE_H_
+--- a/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/vertical_tab_style_views.cc
+@@ -168,6 +168,7 @@
+                      flags);
+   }
+   PaintTabOutline(canvas, fill_path, scale, selection_state,
++                  delegate_->GetHoverAnimationValue(),
+                   delegate_->GetView()->GetColorProvider());
+ 
+   if (fill_id.has_value() &&
+--- a/chrome/browser/ui/views/tabs/vertical/vertical_new_tab_button.cc
++++ b/chrome/browser/ui/views/tabs/vertical/vertical_new_tab_button.cc
+@@ -21,6 +21,7 @@
+ #include "ui/color/color_provider.h"
+ #include "ui/gfx/canvas.h"
+ #include "ui/gfx/geometry/insets.h"
++#include "ui/gfx/geometry/rect_f.h"
+ #include "ui/views/accessibility/view_accessibility.h"
+ #include "ui/views/view_class_properties.h"
+ 
+@@ -57,13 +58,25 @@
+     shared::NewTabButton::OnPaintBackground(canvas);
+     return;
+   }
++  const float radius =
++      GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius);
+   cc::PaintFlags flags;
+   flags.setAntiAlias(true);
+   flags.setColor(
+-      GetColorProvider()->GetColor(kColorTabBackgroundActiveFrameActive));
+-  canvas->DrawRoundRect(
+-      GetLocalBounds(),
+-      GetLayoutConstant(LayoutConstant::kVerticalTabCornerRadius), flags);
++      GetColorProvider()->GetColor(kColorVerticalNewTabButtonBackground));
++  canvas->DrawRoundRect(GetLocalBounds(), radius, flags);
++
++  const SkColor outline_color =
++      GetColorProvider()->GetColor(kColorVerticalNewTabButtonOutline);
++  if (SkColorGetA(outline_color) != SK_AlphaTRANSPARENT) {
++    constexpr float kThickness = 1.0f;
++    gfx::RectF outline_bounds(GetLocalBounds());
++    outline_bounds.Inset(kThickness / 2);
++    flags.setColor(outline_color);
++    flags.setStyle(cc::PaintFlags::kStroke_Style);
++    flags.setStrokeWidth(kThickness);
++    canvas->DrawRoundRect(outline_bounds, radius - kThickness / 2, flags);
++  }
+ }
+ 
+ void VerticalNewTabButton::OnThemeChanged() {
