@@ -12,8 +12,10 @@ please report issues here and not there.
 - Chromecast discovery works again: mDNS and DIAL are enabled, and the page
   context menu has its Cast item.
 - Themes can set the color of the active tab with `active_tab`.
-- Vertical tabs: the address bar lines up with the page, the toolbar has more
-  and even spacing, and the outline of the page is complete.
+- Classic layout: the active tab is connected to the toolbar, like in Chromium.
+- Vertical tabs: the address bar lines up with the page, and the outline of the
+  page is complete.
+- All layouts: more and even spacing around the tabs and the address bar.
 - Own name, icon and profile folder (`~/.config/phermium`). Helium's services,
   partners and terms keep their name, as they are still Helium's.
 - No crash reports are sent to Helium.

@@ -1,0 +1,479 @@
+# Classic layout: connect the active tab to the toolbar, like in Chromium
+
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -1258,6 +1258,7 @@
+     "//chrome/browser/themes",
+     "//chrome/browser/ui/color:color_headers",
+     "//chrome/browser/ui/views/frame:browser_view_header",
++    "//chrome/browser/ui/views/helium:connected_tabs",
+     "//chrome/browser/ui/views/helium:native_frame_materials",
+     "//chrome/browser/ui/views/tabs:tab_strip",
+     "//ui/base",
+--- a/chrome/browser/ui/views/frame/browser_view.cc
++++ b/chrome/browser/ui/views/frame/browser_view.cc
+@@ -1814,6 +1814,11 @@
+   zen_mode_.UpdateState();
+   UpdateTabSearchBubbleHost();
+   InvalidateLayout();
++
++  // The toolbar and location bar colors depend on the layout.
++  if (GetWidget()) {
++    GetWidget()->ThemeChanged();
++  }
+ }
+ 
+ ///////////////////////////////////////////////////////////////////////////////
+--- a/chrome/browser/ui/views/frame/themed_background.cc
++++ b/chrome/browser/ui/views/frame/themed_background.cc
+@@ -10,6 +10,7 @@
+ #include "chrome/browser/ui/color/chrome_color_id.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ #include "chrome/browser/ui/views/frame/top_container_view.h"
++#include "chrome/browser/ui/views/helium/connected_tabs.h"
+ #include "chrome/browser/ui/views/helium/native_frame_materials.h"
+ #include "chrome/browser/ui/views/tabs/tab_strip.h"
+ #include "chrome/grit/theme_resources.h"
+@@ -29,17 +30,21 @@
+   return view->GetWidget() ? view->GetWidget()->ShouldPaintAsActive() : true;
+ }
+ 
+-std::pair<int, ui::ColorId> GetThemeChoiceInfo(
++std::pair<int, SkColor> GetThemeChoiceInfo(
+     ThemedBackground::ThemeChoice theme_choice,
+     const views::View* view) {
+   switch (theme_choice) {
+     case ThemedBackground::ThemeChoice::kToolbarTheme:
+-      return {IDR_THEME_TOOLBAR, kColorToolbar};
++      return {IDR_THEME_TOOLBAR,
++              phermium::GetToolbarColor(phermium::HasConnectedTabs(view),
++                                        *view->GetColorProvider())};
+     case ThemedBackground::ThemeChoice::kFrameTheme:
+       if (IsFrameActive(view)) {
+-        return {IDR_THEME_FRAME, ui::kColorFrameActive};
++        return {IDR_THEME_FRAME,
++                view->GetColorProvider()->GetColor(ui::kColorFrameActive)};
+       } else {
+-        return {IDR_THEME_FRAME_INACTIVE, ui::kColorFrameInactive};
++        return {IDR_THEME_FRAME_INACTIVE,
++                view->GetColorProvider()->GetColor(ui::kColorFrameInactive)};
+       }
+     default:
+       NOTREACHED();
+@@ -115,8 +120,7 @@
+   bool painted =
+       PaintThemeCustomImage(canvas, view, browser_view, theme_choice);
+   if (!painted) {
+-    canvas->DrawColor(view->GetColorProvider()->GetColor(
+-        GetThemeChoiceInfo(theme_choice, view).second));
++    canvas->DrawColor(GetThemeChoiceInfo(theme_choice, view).second);
+   }
+ }
+ 
+@@ -124,7 +128,7 @@
+     const views::View* view,
+     const BrowserView* browser_view,
+     ThemeChoice theme_choice) {
+-  std::pair<int, ui::ColorId> theme_choice_info =
++  std::pair<int, SkColor> theme_choice_info =
+       GetThemeChoiceInfo(theme_choice, view);
+   if (helium::ShouldUseNativeFrameMaterials(browser_view)) {
+     return std::nullopt;
+@@ -133,7 +137,7 @@
+   const bool will_be_painted =
+       WillPaintCustomImage(view, theme_choice_info.first);
+   if (!will_be_painted) {
+-    return view->GetColorProvider()->GetColor(theme_choice_info.second);
++    return theme_choice_info.second;
+   }
+ 
+   return std::nullopt;
+--- a/chrome/browser/ui/views/helium/BUILD.gn
++++ b/chrome/browser/ui/views/helium/BUILD.gn
+@@ -33,6 +33,26 @@
+   }
+ }
+ 
++source_set("connected_tabs") {
++  sources = [
++    "connected_tabs.cc",
++    "connected_tabs.h",
++  ]
++
++  public_deps = [ "//skia" ]
++
++  deps = [
++    "//chrome/browser/ui:layout_constants",
++    "//chrome/browser/ui/browser_window",
++    "//chrome/browser/ui/color:color_headers",
++    "//chrome/browser/ui/helium:helium_layout_state_controller",
++    "//chrome/browser/ui/views/frame:browser_view_header",
++    "//ui/color",
++    "//ui/gfx",
++    "//ui/views",
++  ]
++}
++
+ source_set("native_frame_materials") {
+   sources = [
+     "native_frame_materials.cc",
+--- /dev/null
++++ b/chrome/browser/ui/views/helium/connected_tabs.cc
+@@ -0,0 +1,75 @@
++// Copyright 2026 The Phermium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#include "chrome/browser/ui/views/helium/connected_tabs.h"
++
++#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/color/chrome_color_id.h"
++#include "chrome/browser/ui/helium/helium_layout_state_controller.h"
++#include "chrome/browser/ui/layout_constants.h"
++#include "chrome/browser/ui/views/frame/browser_view.h"
++#include "ui/color/color_provider.h"
++#include "ui/gfx/color_utils.h"
++#include "ui/views/view.h"
++#include "ui/views/widget/widget.h"
++
++namespace phermium {
++
++namespace {
++
++bool LooksSame(SkColor a, SkColor b) {
++  constexpr float kMinContrast = 1.1f;
++  return color_utils::GetContrastRatio(a, b) < kMinContrast;
++}
++
++}  // namespace
++
++bool HasConnectedTabs(BrowserWindowInterface* browser) {
++  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
++    return false;
++  }
++  const auto* const controller = HeliumLayoutStateController::From(browser);
++  return controller && controller->IsClassicLayout();
++}
++
++bool HasConnectedTabs(const views::View* view) {
++  const views::Widget* const widget = view ? view->GetWidget() : nullptr;
++  BrowserView* const browser_view =
++      widget ? BrowserView::GetBrowserViewForNativeWindow(
++                   widget->GetNativeWindow())
++             : nullptr;
++  return browser_view && HasConnectedTabs(browser_view->browser());
++}
++
++int GetConnectedTabExtraPadding() {
++  return IsSpaciousUiDensity() ? 4 : 6;
++}
++
++SkColor GetToolbarColor(bool connected_tabs,
++                        const ui::ColorProvider& color_provider) {
++  const SkColor toolbar = color_provider.GetColor(kColorToolbar);
++  const SkColor frame = color_provider.GetColor(ui::kColorFrameActive);
++  if (!connected_tabs || !LooksSame(toolbar, frame)) {
++    return toolbar;
++  }
++  // The tab color can be translucent, and the toolbar is painted by several
++  // views on top of each other.
++  return color_utils::GetResultingPaintColor(
++      color_provider.GetColor(kColorTabBackgroundActiveFrameActive), frame);
++}
++
++SkColor GetLocationBarColor(bool connected_tabs,
++                            const ui::ColorProvider& color_provider) {
++  const SkColor location_bar =
++      color_provider.GetColor(kColorLocationBarBackground);
++  const SkColor toolbar = GetToolbarColor(connected_tabs, color_provider);
++  if (connected_tabs &&
++      LooksSame(color_utils::GetResultingPaintColor(location_bar, toolbar),
++                toolbar)) {
++    return color_provider.GetColor(ui::kColorFrameActive);
++  }
++  return location_bar;
++}
++
++}  // namespace phermium
+--- /dev/null
++++ b/chrome/browser/ui/views/helium/connected_tabs.h
+@@ -0,0 +1,41 @@
++// Copyright 2026 The Phermium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#ifndef CHROME_BROWSER_UI_VIEWS_HELIUM_CONNECTED_TABS_H_
++#define CHROME_BROWSER_UI_VIEWS_HELIUM_CONNECTED_TABS_H_
++
++#include "third_party/skia/include/core/SkColor.h"
++
++class BrowserWindowInterface;
++
++namespace ui {
++class ColorProvider;
++}  // namespace ui
++
++namespace views {
++class View;
++}  // namespace views
++
++namespace phermium {
++
++// Whether the active tab is connected to the toolbar below it.
++bool HasConnectedTabs(BrowserWindowInterface* browser);
++bool HasConnectedTabs(const views::View* view);
++
++// The horizontal padding that connected tabs need on each side in addition to
++// that of detached tabs, whose shape is wider.
++int GetConnectedTabExtraPadding();
++
++// The color of the toolbar, which connected tabs share. It always stands out
++// from the frame when tabs are connected.
++SkColor GetToolbarColor(bool connected_tabs,
++                        const ui::ColorProvider& color_provider);
++
++// The color of the location bar, which stands out from the toolbar.
++SkColor GetLocationBarColor(bool connected_tabs,
++                            const ui::ColorProvider& color_provider);
++
++}  // namespace phermium
++
++#endif  // CHROME_BROWSER_UI_VIEWS_HELIUM_CONNECTED_TABS_H_
+--- a/chrome/browser/ui/views/location_bar/BUILD.gn
++++ b/chrome/browser/ui/views/location_bar/BUILD.gn
+@@ -153,6 +153,7 @@
+       "//chrome/browser/ui/views:bubble_anchor_util_views",
+       "//chrome/browser/ui/views:content_setting_bubble_contents",
+       "//chrome/browser/ui/views:layout_provider",
++      "//chrome/browser/ui/views/helium:connected_tabs",
+       "//chrome/browser/ui/views/frame:toolbar_button_provider",
+       "//chrome/browser/ui/views/interaction",
+       "//chrome/browser/ui/views/page_action",
+--- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
++++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
+@@ -62,6 +62,7 @@
+ #include "chrome/browser/ui/views/chrome_layout_provider.h"
+ #include "chrome/browser/ui/views/chrome_typography.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/helium/connected_tabs.h"
+ #include "chrome/browser/ui/views/location_bar/content_setting_image_view.h"
+ #include "chrome/browser/ui/views/location_bar/extension_debugger_warning_view.h"
+ #include "chrome/browser/ui/views/location_bar/location_bar_layout.h"
+@@ -1316,7 +1317,8 @@
+ }
+ 
+ SkColor LocationBarView::GetIconLabelBubbleBackgroundColor() const {
+-  return GetColorProvider()->GetColor(kColorLocationBarBackground);
++  return phermium::GetLocationBarColor(phermium::HasConnectedTabs(browser_),
++                                       *GetColorProvider());
+ }
+ 
+ bool LocationBarView::ShouldHideContentSettingImage() {
+@@ -1589,7 +1591,7 @@
+                              ui::NativeTheme::PreferredContrast::kMore;
+ 
+   const auto* const color_provider = GetColorProvider();
+-  SkColor normal = color_provider->GetColor(kColorLocationBarBackground);
++  SkColor normal = GetIconLabelBubbleBackgroundColor();
+   SkColor hovered =
+       color_provider->GetColor(kColorLocationBarBackgroundHovered);
+ 
+--- a/chrome/browser/ui/views/tabs/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/BUILD.gn
+@@ -90,6 +90,7 @@
+   ]
+ 
+   deps = [
++    "//chrome/browser/ui/views/helium:connected_tabs",
+     ":base",
+     ":tab",
+     ":tab_group",
+@@ -288,6 +289,7 @@
+   sources = [ "tab.cc" ]
+ 
+   deps = [
++    "//chrome/browser/ui/views/helium:connected_tabs",
+     ":base",
+     ":container_tab_accent",
+     ":tab",
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -43,6 +43,7 @@
+ #include "chrome/browser/ui/views/event_utils.h"
+ #include "chrome/browser/ui/views/frame/browser_frame_view.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
++#include "chrome/browser/ui/views/helium/connected_tabs.h"
+ #include "chrome/browser/ui/views/tabs/browser_tab_strip_controller.h"
+ #include "chrome/browser/ui/views/tabs/container_tab_accent.h"
+ #include "chrome/browser/ui/views/tabs/dragging/tab_drag_controller.h"
+@@ -996,6 +997,8 @@
+ 
+ void Tab::OnThemeChanged() {
+   TabSlotView::OnThemeChanged();
++  // The insets depend on the layout, which updates the theme when it changes.
++  UpdateInsets();
+   if (auto* theme_provider = GetThemeProvider()) {
+     should_fill_background_tab_color_ = theme_provider->GetDisplayProperty(
+         ThemeProperties::SHOULD_FILL_BACKGROUND_TAB_COLOR);
+@@ -1008,10 +1011,14 @@
+ }
+ 
+ TabSizeInfo Tab::GetTabSizeInfo() const {
+-  return {tab_style()->GetPinnedWidth(split().has_value()),
+-          tab_style()->GetMinimumActiveWidth(split().has_value()),
++  const int extra_width =
++      phermium::HasConnectedTabs(controller_->GetBrowserWindowInterface())
++          ? 2 * phermium::GetConnectedTabExtraPadding()
++          : 0;
++  return {tab_style()->GetPinnedWidth(split().has_value()) + extra_width,
++          tab_style()->GetMinimumActiveWidth(split().has_value()) + extra_width,
+           tab_style()->GetMinimumInactiveWidth(),
+-          tab_style()->GetStandardWidth(split().has_value())};
++          tab_style()->GetStandardWidth(split().has_value()) + extra_width};
+ }
+ 
+ void Tab::SetGroup(std::optional<tab_groups::TabGroupId> group) {
+--- a/chrome/browser/ui/views/tabs/tab_group_underline.cc
++++ b/chrome/browser/ui/views/tabs/tab_group_underline.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/views/tabs/tab_group_underline.h"
+ 
+ #include "chrome/browser/ui/layout_constants.h"
++#include "chrome/browser/ui/views/helium/connected_tabs.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
+ #include "chrome/browser/ui/views/tabs/tab.h"
+ #include "chrome/browser/ui/views/tabs/tab_group_header.h"
+@@ -84,6 +85,11 @@
+   const Tab* const tab = views::AsViewClass<Tab>(sibling_view);
+   CHECK(tab, base::NotFatalUntil::M162);
+ 
++  // The line continues around a connected active tab.
++  if (tab->IsActive() && phermium::HasConnectedTabs(tab)) {
++    return gfx::Insets::TLBR(0, -kStrokeThickness, 0, -kStrokeThickness);
++  }
++
+   // Inactive tabs are inset like group headers.
+   const int left_inset = TabGroupUnderline::GetStrokeInset() + left_offset;
+   const int right_inset = TabGroupUnderline::GetStrokeInset() + right_offset;
+@@ -110,6 +116,10 @@
+ 
+   int y = group_bounds.bottom() -
+           GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap);
++  if (!phermium::HasConnectedTabs(underline_view)) {
++    // Keep the line close to the detached tabs.
++    y -= GetLayoutConstant(LayoutConstant::kHeliumBasePadding);
++  }
+ 
+   return gfx::Rect(group_bounds.x(), y - kStrokeThickness, group_bounds.width(),
+                    kStrokeThickness);
+--- a/chrome/browser/ui/views/tabs/common/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/common/BUILD.gn
+@@ -107,6 +107,7 @@
+     "//cc/paint",
+     "//chrome/app/theme:theme_resources",
+     "//chrome/browser/ui/helium:helium_layout_state_controller",
++    "//chrome/browser/ui/views/helium:connected_tabs",
+     "//chrome/browser/ui/views/helium:native_frame_materials",
+     "//chrome/browser:primitives",
+     "//chrome/browser/dictation",
+--- a/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
++++ b/chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.cc
+@@ -19,6 +19,7 @@
+ #include "chrome/browser/ui/layout_constants.h"
+ #include "chrome/browser/ui/tabs/features.h"
+ #include "chrome/browser/ui/tabs/tab_style.h"
++#include "chrome/browser/ui/views/helium/connected_tabs.h"
+ #include "chrome/browser/ui/views/helium/native_frame_materials.h"
+ #include "ui/gfx/color_utils.h"
+ #include "chrome/browser/ui/ui_features.h"
+@@ -113,14 +114,23 @@
+   // tab width (in DIP), not our new, scaled-and-aligned bounds.
+   float content_corner_radius =
+       GetTopCornerRadiusForWidth(delegate_->GetView()->width()) * scale;
+-  float extension_corner_radius = 4 * scale;
++  const bool has_connected_tabs =
++      phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface());
++  const bool connected =
++      has_connected_tabs && (path_type == TabStyle::PathType::kActiveTab ||
++                             path_type == TabStyle::PathType::kBorder);
++  float extension_corner_radius =
++      (has_connected_tabs && path_type != TabStyle::PathType::kHitTest
++           ? tab_style()->GetBottomCornerRadius()
++           : 4) *
++      scale;
+ 
+   const float separator_overlap = (tab_style()->GetSeparatorMargins().width() +
+                                    tab_style()->GetSeparatorSize().width()) *
+                                   scale;
+ 
+   // Selected, hover, and inactive tab fills are a detached squarcle tab.
+-  if ((true)) {
++  if (!connected) {
+     float top_left_corner_radius = content_corner_radius;
+     float top_right_corner_radius = content_corner_radius;
+     float bottom_left_corner_radius = content_corner_radius;
+@@ -410,6 +420,9 @@
+       gfx::Insets::TLBR(
+           0, 0, GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap), 0) +
+       base_style_insets + split_insets;
++  if (phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
++    insets += gfx::Insets::VH(0, phermium::GetConnectedTabExtraPadding());
++  }
+ 
+   return insets;
+ }
+@@ -646,10 +659,20 @@
+ }
+ 
+ int HorizontalTabStyleViews::GetStrokeThickness() const {
++  // The tab group line goes around a connected active tab.
++  if (delegate_->IsActive() && delegate_->GetGroup().has_value() &&
++      !delegate_->IsInFocusedGroup() &&
++      phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
++    return TabGroupStyle::GetUnderlineStrokeThickness();
++  }
+   return 0;
+ }
+ 
+ SkPath HorizontalTabStyleViews::GetOverlinePath(float scale) const {
++  if (phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
++    return GetPath(TabStyle::PathType::kBorder, scale,
++                   {.should_paint_extension = false});
++  }
+   // Tabs are detached from the toolbar, so the tab group line stays below the
+   // active tab instead of going over it.
+   return SkPath();
+@@ -718,6 +741,11 @@
+         color, SK_ColorTRANSPARENT,
+         static_cast<float>(delegate_->GetHoverAnimationValue()));
+   }
++  if (selection_state == TabStyle::TabSelectionState::kActive &&
++      phermium::HasConnectedTabs(delegate_->GetBrowserWindowInterface())) {
++    return phermium::GetToolbarColor(/*connected_tabs=*/true,
++                                     *delegate_->GetView()->GetColorProvider());
++  }
+   const bool frame_glass = delegate_->IsGlassFrame();
+   return tab_style()->GetCurrentTabBackgroundColor(
+       selection_state, hovered, GetHoverAnimationValue(), frame_active,
+--- a/chrome/browser/ui/views/tabs/common/tab_group_line_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_group_line_view.cc
+@@ -13,6 +13,7 @@
+ #include "chrome/browser/ui/tabs/tab_group_data.h"
+ #include "chrome/browser/ui/tabs/tab_group_theme.h"
+ #include "chrome/browser/ui/tabs/tab_style.h"
++#include "chrome/browser/ui/views/helium/connected_tabs.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
+ #include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
+@@ -149,6 +150,11 @@
+   } else {
+     float bottom_extension =
+         GetLayoutConstant(LayoutConstant::kTabstripToolbarOverlap) * scale;
++    if (!phermium::HasConnectedTabs(this)) {
++      // Keep the line close to the detached tabs.
++      bottom_extension +=
++          GetLayoutConstant(LayoutConstant::kHeliumBasePadding) * scale;
++    }
+     float y = height() * scale - bottom_extension - 0.5f * stroke_thickness;
+     path_builder.moveTo(start_x, y);
+     path_builder.lineTo(end_x, y);

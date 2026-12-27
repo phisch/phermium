@@ -1,4 +1,4 @@
-# Vertical layout: even toolbar spacing, address bar in line with the page, complete page outline
+# Vertical layout: address bar in line with the page, complete page outline
 
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
@@ -136,17 +136,6 @@
            base::BindRepeating(&ToolbarView::GetCenteredLocationBarBounds,
                                base::Unretained(this)),
            base::BindRepeating(&ToolbarView::IsCompactLayout,
-@@ -2015,6 +2053,10 @@
- 
-   gfx::Insets interior_margin =
-       GetLayoutInsets(LayoutInset::TOOLBAR_INTERIOR_MARGIN);
-+  if (IsVerticalLayout()) {
-+    interior_margin.set_top_bottom(interior_margin.top() * 2,
-+                                   interior_margin.bottom() * 2);
-+  }
- 
-   if (app_menu_button_) {
-     const bool expanded = app_menu_button_->IsLabelPresentAndVisible();
 @@ -2217,6 +2259,17 @@
    }
  }
