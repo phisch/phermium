@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       ARCH: x86_64
+      # Keeps exact file times, otherwise every part starts over
+      TAR_OPTIONS: --format=posix
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -128,6 +130,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       ARCH: x86_64
+      # Keeps exact file times, otherwise every part starts over
+      TAR_OPTIONS: --format=posix
     steps:
       - uses: actions/checkout@v4
         with:
