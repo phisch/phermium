@@ -1,0 +1,2 @@
+ungoogled-chromium/fix-building-without-mdns-and-service-discovery.patch
+ungoogled-chromium/disable-dial-repeating-discovery.patch

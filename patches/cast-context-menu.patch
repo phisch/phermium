@@ -1,0 +1,20 @@
+# Bring back the Cast item of the page context menu
+
+--- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
++++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
+@@ -2696,6 +2696,7 @@
+     menu_model_.AddItemWithStringId(IDC_SAVE_PAGE,
+                                     IDS_CONTENT_CONTEXT_SAVEPAGEAS);
+     menu_model_.AddItemWithStringId(IDC_PRINT, IDS_CONTENT_CONTEXT_PRINT);
++    AppendMediaRouterItem();
+ 
+     // Translate to language
+     if (CanTranslate(/*menu_logging=*/true)) {
+@@ -2722,6 +2723,7 @@
+   menu_model_.AddItemWithStringId(IDC_SAVE_PAGE,
+                                   IDS_CONTENT_CONTEXT_SAVEPAGEAS);
+   menu_model_.AddItemWithStringId(IDC_PRINT, IDS_CONTENT_CONTEXT_PRINT);
++  AppendMediaRouterItem();
+   AppendLiveCaptionItem();
+ 
+   if (features::IsReadAnythingMenuShuffleExperimentEnabled()) {

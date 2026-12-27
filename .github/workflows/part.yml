@@ -1,0 +1,38 @@
+name: build part
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      final:
+        type: boolean
+        default: false
+    outputs:
+      status:
+        value: ${{ jobs.build.outputs.status }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      ARCH: x86_64
+    outputs:
+      status: ${{ steps.build.outputs.status }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: imputnet/helium-linux
+          ref: ${{ inputs.version }}
+          submodules: true
+      - uses: actions/checkout@v4
+        with:
+          path: phelium
+      - run: bash phelium/free-space.sh
+      - uses: ./.github/actions/build
+        id: build
+        with:
+          final: ${{ inputs.final }}
+      - if: always()
+        run: df -h; free -h

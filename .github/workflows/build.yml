@@ -1,0 +1,153 @@
+name: build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: build
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    env:
+      ARCH: x86_64
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: helium_version.txt
+          sparse-checkout-cone-mode: false
+      - id: version
+        run: echo "version=$(cat helium_version.txt)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: imputnet/helium-linux
+          ref: ${{ steps.version.outputs.version }}
+          submodules: true
+      - uses: actions/checkout@v4
+        with:
+          path: phelium
+      - run: python3 phelium/apply.py .
+      - run: bash phelium/free-space.sh
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v5
+        with:
+          context: ./docker
+          file: ./docker/build.Dockerfile
+          tags: chromium-builder:trixie-slim
+          outputs: type=docker,dest=/tmp/chromium-builder.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docker-image-x86_64
+          path: /tmp/chromium-builder.tar
+          retention-days: 3
+      - uses: ./.github/actions/build
+        with:
+          prepare-only: true
+      - if: always()
+        run: df -h /
+
+  part_01:
+    needs: prepare
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  part_02:
+    needs: [prepare, part_01]
+    if: needs.part_01.outputs.status == 'running'
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  part_03:
+    needs: [prepare, part_02]
+    if: needs.part_02.outputs.status == 'running'
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  part_04:
+    needs: [prepare, part_03]
+    if: needs.part_03.outputs.status == 'running'
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  part_05:
+    needs: [prepare, part_04]
+    if: needs.part_04.outputs.status == 'running'
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  part_06:
+    needs: [prepare, part_05]
+    if: needs.part_05.outputs.status == 'running'
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  part_07:
+    needs: [prepare, part_06]
+    if: needs.part_06.outputs.status == 'running'
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  part_08:
+    needs: [prepare, part_07]
+    if: needs.part_07.outputs.status == 'running'
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  part_09:
+    needs: [prepare, part_08]
+    if: needs.part_08.outputs.status == 'running'
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+
+  part_10:
+    needs: [prepare, part_09]
+    if: needs.part_09.outputs.status == 'running'
+    uses: ./.github/workflows/part.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      final: true
+
+  package:
+    needs: [prepare, part_10]
+    if: >-
+      ${{ !cancelled() && !failure() && needs.prepare.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.part_10.result) }}
+    runs-on: ubuntu-24.04
+    env:
+      ARCH: x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: imputnet/helium-linux
+          ref: ${{ needs.prepare.outputs.version }}
+          submodules: true
+      - uses: actions/checkout@v4
+        with:
+          path: phelium
+      - run: bash phelium/free-space.sh
+      - uses: docker/setup-buildx-action@v3
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-cache-x86_64
+          path: .github/cache/
+      - run: bash .github/scripts/import-cache.sh
+      - run: bash package/docker-package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phelium-${{ needs.prepare.outputs.version }}-x86_64
+          path: build/release/*_linux.tar.xz
+          if-no-files-found: error
+          compression-level: 0
