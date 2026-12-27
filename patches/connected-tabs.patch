@@ -1,5 +1,125 @@
-# Classic layout: connect the active tab to the toolbar, like in Chromium
+# Classic layout: connect the active tab to the toolbar, like in Chromium,
+# with a switch in the settings
 
+--- a/chrome/app/settings_strings.grdp
++++ b/chrome/app/settings_strings.grdp
+@@ -362,6 +362,9 @@
+     <message name="IDS_SETTINGS_BROWSER_LAYOUT" desc="Accessibility label for the browser layout picker that controls how the browser UI is displayed.">
+       Browser layout
+     </message>
++    <message name="IDS_SETTINGS_CONNECTED_TABS" desc="Label for the toggle which connects the active tab to the toolbar below it. When disabled, tabs look like separate buttons.">
++      Connect the active tab to the toolbar
++    </message>
+     <message name="IDS_SETTINGS_BROWSER_LAYOUT_CLASSIC" desc="Classic option in the browser layout picker.">
+       Classic
+     </message>
+--- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
++++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
+@@ -37,6 +37,7 @@
+ #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
+ #include "chrome/browser/ui/toolbar/toolbar_pref_names.h"
+ #include "chrome/common/extensions/api/settings_private.h"
++#include "chrome/common/phermium_pref_names.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/autofill/core/common/autofill_prefs.h"
+ #include "components/bookmarks/common/bookmark_pref_names.h"
+@@ -333,6 +334,8 @@
+       settings_api::PrefType::kBoolean;
+   (*s_allowlist)[::prefs::kHeliumRoundedFrame] =
+       settings_api::PrefType::kBoolean;
++  (*s_allowlist)[::prefs::kPhermiumConnectedTabs] =
++      settings_api::PrefType::kBoolean;
+ 
+   (*s_allowlist)[::prefs::kShowHomeButton] = settings_api::PrefType::kBoolean;
+   (*s_allowlist)[contextual_search::kDriveConsentState] =
+--- a/chrome/browser/resources/settings/appearance_page/appearance_layout_page.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_layout_page.html.ts
+@@ -27,6 +27,11 @@
+       </controlled-radio-button>
+     `)}
+   </settings-radio-group>
++  <settings-toggle-button class="hr"
++      ?hidden="${!this.showConnectedTabsSetting_()}"
++      pref-key="phermium.browser.connected_tabs"
++      label="$i18n{connectedTabs}">
++  </settings-toggle-button>
+   ${this.tabStripUnificationEnabled_ ? html`
+     <settings-toggle-button class="hr" id="tabScrollAutoShowOnOverflow"
+         ?hidden="${this.showVerticalSettings_()}"
+--- a/chrome/browser/resources/settings/appearance_page/appearance_layout_page.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_layout_page.ts
+@@ -101,6 +101,10 @@
+     });
+   }
+ 
++  protected showConnectedTabsSetting_(): boolean {
++    return this.browserLayoutPref_?.value === BrowserLayout.CLASSIC;
++  }
++
+   protected showVerticalSettings_(): boolean {
+     return this.browserLayoutPref_?.value === BrowserLayout.VERTICAL;
+   }
+--- a/chrome/browser/ui/browser_ui_prefs.cc
++++ b/chrome/browser/ui/browser_ui_prefs.cc
+@@ -16,6 +16,7 @@
+ #include "chrome/browser/ui/ui_features.h"
+ #include "chrome/browser/upgrade_detector/upgrade_detector.h"
+ #include "chrome/common/buildflags.h"
++#include "chrome/common/phermium_pref_names.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/helium_services/pref_names.h"
+ #include "components/policy/core/common/policy_pref_names.h"
+@@ -140,6 +141,8 @@
+ 
+   registry->RegisterBooleanPref(prefs::kHeliumRoundedFrame, true);
+ 
++  registry->RegisterBooleanPref(prefs::kPhermiumConnectedTabs, true);
++
+   registry->RegisterBooleanPref(prefs::kHeliumNativeFrameMaterials, false);
+ 
+   registry->RegisterBooleanPref(prefs::kHeliumCenteredLocationBar, false);
+--- a/chrome/browser/ui/helium/helium_layout_state_controller.cc
++++ b/chrome/browser/ui/helium/helium_layout_state_controller.cc
+@@ -8,6 +8,7 @@
+ 
+ #include "base/functional/bind.h"
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/common/phermium_pref_names.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/prefs/pref_service.h"
+ 
+@@ -22,7 +23,8 @@
+   pref_change_registrar_.Init(pref_service_);
+ 
+   pref_change_registrar_.AddMultiple(
+-      {prefs::kHeliumLayout, prefs::kHeliumZenMode},
++      {prefs::kHeliumLayout, prefs::kHeliumZenMode,
++       prefs::kPhermiumConnectedTabs},
+       base::BindRepeating(&HeliumLayoutStateController::NotifyStateChanged,
+                           base::Unretained(this)));
+ }
+@@ -55,6 +57,11 @@
+   return pref_service_->GetBoolean(prefs::kHeliumZenMode);
+ }
+ 
++bool HeliumLayoutStateController::HasConnectedTabs() const {
++  return IsClassicLayout() &&
++         pref_service_->GetBoolean(prefs::kPhermiumConnectedTabs);
++}
++
+ void HeliumLayoutStateController::SetBrowserLayout(HeliumLayoutType layout) {
+   pref_service_->SetInteger(prefs::kHeliumLayout, std::to_underlying(layout));
+ }
+--- a/chrome/browser/ui/helium/helium_layout_state_controller.h
++++ b/chrome/browser/ui/helium/helium_layout_state_controller.h
+@@ -40,6 +40,7 @@
+   bool IsVerticalLayout() const;
+   bool IsDynamicLayout() const;
+   bool IsZenModeEnabled() const;
++  bool HasConnectedTabs() const;
+ 
+   void SetBrowserLayout(HeliumLayoutType layout);
+   HeliumLayoutType GetBrowserLayout() const;
 --- a/chrome/browser/ui/views/frame/BUILD.gn
 +++ b/chrome/browser/ui/views/frame/BUILD.gn
 @@ -1258,6 +1258,7 @@
@@ -10,6 +130,14 @@
      "//chrome/browser/ui/views/helium:native_frame_materials",
      "//chrome/browser/ui/views/tabs:tab_strip",
      "//ui/base",
+@@ -3083,6 +3084,7 @@
+     "//chrome/browser/ui/tabs:tab_strip",
+     "//chrome/browser/ui/views/animations",
+     "//chrome/browser/ui/views/bookmarks",
++    "//chrome/browser/ui/views/helium:connected_tabs",
+     "//chrome/browser/ui/views/helium:frame_corner_radius",
+     "//chrome/browser/ui/views/infobars",
+     "//chrome/browser/ui/views/side_panel",
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
 @@ -1814,6 +1814,11 @@
@@ -88,6 +216,35 @@
    }
  
    return std::nullopt;
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -45,6 +45,7 @@
+ #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
+ #include "chrome/browser/ui/views/frame/vertical_tab_strip_background_blur_backdrop.h"
+ #include "chrome/browser/ui/views/frame/vertical_tab_strip_region_view.h"
++#include "chrome/browser/ui/views/helium/connected_tabs.h"
+ #include "chrome/browser/ui/views/helium/frame_corner_radius.h"
+ #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
+ #include "chrome/browser/ui/views/side_panel/side_panel.h"
+@@ -1008,11 +1009,13 @@
+       tabstrip_bounds =
+           SlideBoundsFromTop(tabstrip_bounds, zen.top_chrome_ratio);
+       if (tabstrip_bounds.height() > 0) {
+-        const int default_tabstrip_toolbar_overlap =
+-            ScaleExtent(GetLayoutConstant(LayoutConstant::kHeliumBasePadding),
+-                        zen.top_chrome_ratio);
+-        params.SetTop(tabstrip_bounds.bottom() -
+-                      default_tabstrip_toolbar_overlap);
++        const int tabstrip_toolbar_overlap =
++            phermium::HasConnectedTabs(views().browser_view)
++                ? 0
++                : ScaleExtent(
++                      GetLayoutConstant(LayoutConstant::kTabStripPadding),
++                      zen.top_chrome_ratio);
++        params.SetTop(tabstrip_bounds.bottom() - tabstrip_toolbar_overlap);
+       }
+       needs_exclusion = false;
+     }
 --- a/chrome/browser/ui/views/helium/BUILD.gn
 +++ b/chrome/browser/ui/views/helium/BUILD.gn
 @@ -33,6 +33,26 @@
@@ -152,7 +309,7 @@
 +    return false;
 +  }
 +  const auto* const controller = HeliumLayoutStateController::From(browser);
-+  return controller && controller->IsClassicLayout();
++  return controller && controller->HasConnectedTabs();
 +}
 +
 +bool HasConnectedTabs(const views::View* view) {
@@ -477,3 +634,42 @@
      float y = height() * scale - bottom_extension - 0.5f * stroke_thickness;
      path_builder.moveTo(start_x, y);
      path_builder.lineTo(end_x, y);
+--- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
++++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
+@@ -606,6 +606,7 @@
+        IDS_SETTINGS_NATIVE_FRAME_MATERIALS_DESCRIPTION},
+       {"layoutPageTitle", IDS_SETTINGS_LAYOUT},
+       {"browserLayout", IDS_SETTINGS_BROWSER_LAYOUT},
++      {"connectedTabs", IDS_SETTINGS_CONNECTED_TABS},
+       {"browserLayoutClassic", IDS_SETTINGS_BROWSER_LAYOUT_CLASSIC},
+       {"browserLayoutDynamic", IDS_SETTINGS_BROWSER_LAYOUT_DYNAMIC},
+       {"browserLayoutCompact", IDS_SETTINGS_BROWSER_LAYOUT_COMPACT},
+--- a/chrome/common/BUILD.gn
++++ b/chrome/common/BUILD.gn
+@@ -556,6 +556,7 @@
+     "chrome_paths.h",
+     "chrome_paths_internal.h",
+     "chrome_result_codes.h",
++    "phermium_pref_names.h",
+     "pref_font_script_names-inl.h",
+     "pref_font_webkit_names.h",
+     "pref_names.h",
+--- /dev/null
++++ b/chrome/common/phermium_pref_names.h
+@@ -0,0 +1,16 @@
++// Copyright 2026 The Phermium Authors
++// You can use, redistribute, and/or modify this source code under
++// the terms of the GPL-3.0 license that can be found in the LICENSE file.
++
++#ifndef CHROME_COMMON_PHERMIUM_PREF_NAMES_H_
++#define CHROME_COMMON_PHERMIUM_PREF_NAMES_H_
++
++namespace prefs {
++
++// Whether the active tab is connected to the toolbar in the classic layout.
++inline constexpr char kPhermiumConnectedTabs[] =
++    "phermium.browser.connected_tabs";
++
++}  // namespace prefs
++
++#endif  // CHROME_COMMON_PHERMIUM_PREF_NAMES_H_

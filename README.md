@@ -13,6 +13,7 @@ please report issues here and not there.
   context menu has its Cast item.
 - Themes can set the color of the active tab with `active_tab`.
 - Classic layout: the active tab is connected to the toolbar, like in Chromium.
+  This can be turned off in the settings, under Appearance.
 - Vertical tabs: the address bar lines up with the page, and the outline of the
   page is complete.
 - All layouts: more and even spacing around the tabs and the address bar.

@@ -36,20 +36,7 @@
                     toolbar_height + info.tabstrip_preferred_height - overlap);
 --- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
-@@ -1008,11 +1008,7 @@
-       tabstrip_bounds =
-           SlideBoundsFromTop(tabstrip_bounds, zen.top_chrome_ratio);
-       if (tabstrip_bounds.height() > 0) {
--        const int default_tabstrip_toolbar_overlap =
--            ScaleExtent(GetLayoutConstant(LayoutConstant::kHeliumBasePadding),
--                        zen.top_chrome_ratio);
--        params.SetTop(tabstrip_bounds.bottom() -
--                      default_tabstrip_toolbar_overlap);
-+        params.SetTop(tabstrip_bounds.bottom());
-       }
-       needs_exclusion = false;
-     }
-@@ -1215,7 +1211,7 @@
+@@ -1218,7 +1218,7 @@
      if (dynamic_tab_strip &&
          layout_data_->tab_strip_type == TabStripType::kHorizontal) {
        const int toolbar_tabstrip_overlap =
@@ -58,7 +45,7 @@
        if (const auto* toolbar_layout =
                top_container_layout.GetLayoutFor(views().toolbar);
            toolbar_layout && !toolbar_layout->bounds.IsEmpty()) {
-@@ -1713,7 +1709,7 @@
+@@ -1716,7 +1716,7 @@
    // Clamp the margins visually by overlapping toolbar and the tab strip
    if (dynamic_tab_strip && show_dynamic_tab_strip && zen.TopChromeVisible()) {
      const int toolbar_tabstrip_overlap =
