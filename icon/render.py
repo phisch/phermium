@@ -10,23 +10,23 @@ from PIL import Image, ImageDraw, ImageFont
 
 OUT = Path(__file__).resolve().parent
 
-# size: ring outer radius, ring inner radius, nucleus radius, gap, fade, glow
+# size: ring outer radius, ring inner radius, nucleus radius, gap, glow
 # All lengths are whole pixels of that size, so edges land on the pixel grid.
 SIZES = {
-    16: (7, 4, 2, 2, 0.88, 0),
-    22: (9, 5, 2, 2, 0.80, 0),
-    24: (10, 5, 2, 2, 0.80, 0),
-    32: (13, 7, 3, 3, 0.76, 0),
-    48: (18, 10, 4, 3, 0.66, 0.12),
-    64: (24, 13, 6, 4, 0.62, 0.2),
-    128: (46, 25, 11, 7, 0.58, 0.22),
-    256: (91, 50, 22, 14, 0.58, 0.22),
-    512: (182, 100, 44, 28, 0.58, 0.22),
-    1024: (364, 200, 88, 56, 0.58, 0.22),
+    16: (7, 4, 2, 2, 0),
+    22: (9, 5, 2, 2, 0),
+    24: (10, 5, 2, 2, 0),
+    32: (13, 7, 3, 3, 0),
+    48: (18, 10, 4, 3, 0.12),
+    64: (24, 13, 6, 4, 0.2),
+    128: (46, 25, 11, 7, 0.22),
+    256: (91, 50, 22, 14, 0.22),
+    512: (182, 100, 44, 28, 0.22),
+    1024: (364, 200, 88, 56, 0.22),
 }
 
 BACKGROUND = (0x2C, 0x30, 0x38), (0x08, 0x09, 0x0C)
-BLADE = (255, 255, 255), (0x1A, 0x20, 0x30)
+BLADE = (255, 255, 255)
 NUCLEUS = (0x6C, 0xC0, 0xFF), (0x14, 0x70, 0xFF)
 
 # The flat logo has one color and no background. It fills a 56 unit canvas.
@@ -45,13 +45,16 @@ def mix(a, b, t):
     return np.asarray(a) * (1 - t) + np.asarray(b) * t
 
 
-def fade_at(turn, fade):
-    """How far a blade has faded, turn being its angle from 0 to 1."""
-    return fade * np.clip((turn - 0.05) / 0.83, 0, 1) ** 0.9
+def opacity(turn, middle, half, gap):
+    """Of a blade, turn being its angle from 0 to 1. It's gone before the next blade starts."""
+    start = math.degrees(math.asin(half / middle)) / 120
+    end = 1 - math.degrees(2 * math.asin((half + gap) / 2 / middle)) / 120
+    t = np.clip((turn - start) / (end - start), 0, 1)
+    return 1 - t * t * (3 - 2 * t)
 
 
 def png(size):
-    outer, inner, core, gap, fade, glow = SIZES[size]
+    outer, inner, core, gap, glow = SIZES[size]
     middle, half = (outer + inner) / 2, (outer - inner) / 2
     ss = 16 if size <= 128 else 4
     axis = (np.arange(size * ss) + 0.5) / ss - size / 2
@@ -66,11 +69,8 @@ def png(size):
     angle = (np.degrees(np.arctan2(y, x)) + 90) % 360
     caps = [(middle * math.sin(a), -middle * math.cos(a)) for a in np.radians((0, 120, 240))]
     near = np.min([np.hypot(x - cx, y - cy) for cx, cy in caps], axis=0)
-    # a blade starts at its cap, and stops where the gap around the next cap begins
-    turn = (angle % 120) / 120
-    blade = ring & ((near > half + gap) | (turn < 0.5))
-    color = np.where(blade[..., None], mix(*BLADE, fade_at(turn, fade)), color)
-    color = np.where((near <= half)[..., None] & ~(blade & (turn < 0.5))[..., None], BLADE[0], color)
+    blade = np.where(near <= half, 1, ring * opacity((angle % 120) / 120, middle, half, gap))
+    color = mix(color, BLADE, blade)
 
     color = np.where((r <= core)[..., None], mix(*NUCLEUS, np.clip(y / core / 2 + 0.5, 0, 1)), color)
 
@@ -82,31 +82,29 @@ def png(size):
 
 
 def svg():
-    size = 256
-    outer, inner, core, gap, fade, glow = SIZES[size]
-    middle, width, steps = (outer + inner) / 2, outer - inner, 120
+    size, steps = 256, 90
+    outer, inner, core, gap, glow = SIZES[size]
+    middle, half = (outer + inner) / 2, (outer - inner) / 2
     rgb = lambda c: "#%02x%02x%02x" % tuple(int(round(v)) for v in c)
-    point = lambda deg: "%.2f %.2f" % (middle * math.sin(math.radians(deg)), -middle * math.cos(math.radians(deg)))
-
-    def arcs(last):
-        return "".join(
-            f'<path d="M{point(i)}A{middle} {middle} 0 0 1 {point(min(i + 2, 120))}" stroke="{rgb(mix(*BLADE, fade_at(i / steps, fade)))}"/>'
-            for i in range(last))
-
-    def thrice(s):
-        return "".join(f'<g transform="rotate({a})">{s}</g>' for a in (0, 120, 240))
+    point = lambda deg: "%.2f %.2f" % (128 * math.sin(math.radians(deg)), -128 * math.cos(math.radians(deg)))
 
     def gradient(name, colors):
         return (f'<linearGradient id="{name}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="{rgb(colors[0])}"/>'
                 f'<stop offset="1" stop-color="{rgb(colors[1])}"/></linearGradient>')
 
-    cap = lambda radius, fill: f'<circle cy="{-middle}" r="{radius}" fill="{fill}" stroke="none"/>'
+    # SVG has no conic gradients, so the mask is made of wedges that overlap
+    wedges = "".join(
+        f'<path d="M0 0L{point(i)}A128 128 0 0 1 {point(i + 2)}z" fill="{rgb([255 * value] * 3)}"/>'
+        for i in range(steps) if (value := opacity((i + 0.5) / 120, middle, half, gap)) > 0)
+    fade = "".join(f'<g transform="rotate({a})">{wedges}</g>' for a in (0, 120, 240))
+    caps = "".join(f'<circle cy="{-middle}" r="{half}" transform="rotate({a})"/>' for a in (0, 120, 240))
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-128 -128 256 256">
 <defs>{gradient("b", BACKGROUND)}{gradient("n", NUCLEUS)}
 <radialGradient id="g"><stop offset=".5" stop-color="{rgb(NUCLEUS[1])}" stop-opacity="{glow}"/><stop offset="1" stop-color="{rgb(NUCLEUS[1])}" stop-opacity="0"/></radialGradient>
-<mask id="m" maskUnits="userSpaceOnUse" x="-128" y="-128" width="256" height="256"><path fill="#fff" d="M-128-128h256v256h-256z"/>{thrice(cap(width / 2 + gap, "#000"))}</mask></defs>
+<mask id="m" maskUnits="userSpaceOnUse" x="-128" y="-128" width="256" height="256">{fade}</mask></defs>
 <circle r="128" fill="url(#b)"/><circle r="{core * 2}" fill="url(#g)"/>
-<g fill="none" stroke-width="{width}"><g mask="url(#m)">{thrice(arcs(steps))}</g>{thrice(cap(width / 2, rgb(BLADE[0])) + arcs(60))}</g>
+<circle r="{middle}" fill="none" stroke="{rgb(BLADE)}" stroke-width="{half * 2}" mask="url(#m)"/>
+<g fill="{rgb(BLADE)}">{caps}</g>
 <circle r="{core}" fill="url(#n)"/>
 </svg>
 '''
@@ -178,7 +176,7 @@ if __name__ == "__main__":
     (OUT / "flat.svg").write_text(flat_svg())
     (OUT / "flat.icon").write_text(vector_icon(FLAT, 1))
     (OUT / "color.icon").write_text(
-        vector_icon(256, 256 / FLAT * 0.72, (0x14, 0x16, 0x1B), BLADE[0], NUCLEUS[1]))
+        vector_icon(256, 256 / FLAT * 0.72, (0x14, 0x16, 0x1B), BLADE, NUCLEUS[1]))
     for size in (16, 22, 32):
         flat_png(size, GRAY).save(OUT / f"flat-{size}.png", optimize=True)
     # Only when given a variable font with a weight axis.

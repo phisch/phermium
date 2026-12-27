@@ -123,22 +123,53 @@
  bool CrashReporterClient::ShouldRateLimitUploads() {
 --- /dev/null
 +++ b/components/helium_onboarding/src/components/PhermiumLogo.svelte
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,47 @@
 +<script lang="ts">
 +    const { height }: { height: string } = $props();
++    const id = $props.id();
++
++    const FADE_START = 17;
++    const FADE_END = 92;
++    const STEP = 2;
++
++    const point = (angle: number) => {
++        const radians = (angle * Math.PI) / 180;
++        return `${28 * Math.sin(radians)} ${-28 * Math.cos(radians)}`;
++    };
++
++    // SVG has no conic gradients, so the mask is made of wedges that overlap.
++    const wedges = Array.from({ length: FADE_END / STEP }, (_, i) => {
++        const angle = i * STEP;
++        const t = Math.max(0, (angle - FADE_START) / (FADE_END - FADE_START));
++        const value = 100 * (1 - t * t * (3 - 2 * t));
++        return {
++            d: `M0 0L${point(angle)}A28 28 0 0 1 ${point(angle + 2 * STEP)}z`,
++            fill: `rgb(${value}% ${value}% ${value}%)`,
++        };
++    });
 +</script>
 +
 +<svg viewBox="-28 -28 56 56" style:height aria-hidden="true">
-+    <path
-+        d="M0.00 -20.50A20.5 20.5 0 0 1 19.56 -6.15
-+            M17.75 10.25A20.5 20.5 0 0 1 -4.45 20.01
-+            M-17.75 10.25A20.5 20.5 0 0 1 -15.10 -13.86"
-+        fill="none"
-+        stroke="currentColor"
-+        stroke-width="12"
-+        stroke-linecap="round"
-+    />
-+    <circle r="6.5" fill="#1470ff" />
++    <defs>
++        <mask id="{id}-fade" maskUnits="userSpaceOnUse" x="-28" y="-28" width="56" height="56">
++            {#each [0, 120, 240] as turn}
++                <g transform="rotate({turn})">
++                    {#each wedges as { d, fill }}
++                        <path {d} {fill} />
++                    {/each}
++                </g>
++            {/each}
++        </mask>
++        <linearGradient id="{id}-core" x1="0" y1="0" x2="0" y2="1">
++            <stop stop-color="#6cc0ff" />
++            <stop offset="1" stop-color="#1470ff" />
++        </linearGradient>
++    </defs>
++    <circle r="20.5" fill="none" stroke="currentColor" stroke-width="12" mask="url(#{id}-fade)" />
++    {#each [0, 120, 240] as turn}
++        <circle cy="-20.5" r="6" fill="currentColor" transform="rotate({turn})" />
++    {/each}
++    <circle r="6.5" fill="url(#{id}-core)" />
 +</svg>
 --- a/components/helium_onboarding/src/pages/Finish.svelte
 +++ b/components/helium_onboarding/src/pages/Finish.svelte
