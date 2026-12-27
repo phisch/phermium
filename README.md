@@ -1,33 +1,75 @@
 <div align="center">
-  <img src="icon/phermium.svg" alt="" width="128">
+  <img src="icon/phermium.svg" alt="" width="112">
   <h1>Phermium</h1>
+  <p>An opinionated build of <a href="https://github.com/imputnet/helium">Helium</a> with visual patches and Chromecast support.</p>
+  <img src="screenshots/phermium.webp" alt="Phermium with vertical tabs and the OLED black theme" width="800">
 </div>
 
-A browser for Linux x86_64, based on
-[Helium](https://github.com/imputnet/helium). Not affiliated with Helium,
-please report issues here and not there.
+## All credit goes to Helium
 
-## Changes
+Phermium is a few patches on top of
+[Helium](https://github.com/imputnet/helium), a private, fast and honest web
+browser. The Helium team does the heavy lifting: they build the browser and keep
+it up to date. If you like this, [use and support Helium](https://helium.computer).
 
-- Chromecast discovery works again: mDNS and DIAL are enabled, and the page
-  context menu has its Cast item.
-- More theme colors, see [Theme colors](#theme-colors).
-- Menus and the address bar popup have an outline.
-- Classic layout: the active tab is connected to the toolbar, like in Chromium.
-  This can be turned off in the settings, under Appearance.
-- Vertical tabs: the address bar lines up with the page, and the outline of the
-  page is complete.
-- Vertical tabs: more space at the sides, and a new tab button with a
-  background. The button can be turned back in the settings, under Appearance.
-- Vertical tabs: the page keeps a rounded corner next to the tabs when its frame is
-  turned off.
-- All layouts: more and even spacing around the tabs and the address bar.
-- "OLED black" theme in the customize panel.
-- Own name, icon and profile folder (`~/.config/phermium`). Helium's services,
-  partners and terms keep their name, as they are still Helium's.
-- No crash reports are sent to Helium.
+Phermium isn't affiliated with Helium. Please report issues with it
+[here](https://github.com/phisch/phermium/issues), not to them.
 
-## Theme colors
+It's made for Linux x86_64. There are no downloads yet.
+
+## Patches
+
+Everything not listed here is the same as in Helium. Settings are under
+**Settings › Appearance**.
+
+### Chromecast
+
+| Patch | What it does |
+| --- | --- |
+| [`drop.txt`](drop.txt), [`flags.gn`](flags.gn) | Leaves out the two patches that turn off device discovery, and enables mDNS |
+| [`cast-context-menu`](patches/cast-context-menu.patch) | Brings back **Cast…** in the context menu of pages |
+
+### Tabs and layout
+
+| Patch | What it does | Setting |
+| --- | --- | --- |
+| [`connected-tabs`](patches/connected-tabs.patch) | Connects the active tab to the toolbar in the classic layout | **Connect the active tab to the toolbar** |
+| [`new-tab-button`](patches/new-tab-button.patch) | Gives the new tab button below vertical tabs a background | **Highlight the new tab button** |
+| [`sidebar-padding`](patches/sidebar-padding.patch) | More space at the sides of vertical tabs | |
+| [`toolbar-padding`](patches/toolbar-padding.patch) | More space above and below the tabs and the address bar | |
+| [`vertical-layout`](patches/vertical-layout.patch) | Lines up the address bar with the page when tabs are vertical | |
+| [`page-outline`](patches/page-outline.patch) | Keeps the page's corner next to vertical tabs rounded without a frame, and its outline even | **Show a rounded frame around web contents** (Helium's) |
+
+<table>
+  <tr>
+    <th>Helium</th>
+    <th>Phermium</th>
+  </tr>
+  <tr>
+    <td><img src="screenshots/sidebar-helium.webp" alt="Vertical tabs in Helium" width="400"></td>
+    <td><img src="screenshots/sidebar-phermium.webp" alt="Vertical tabs in Phermium" width="400"></td>
+  </tr>
+  <tr>
+    <th>Connected tabs off</th>
+    <th>Connected tabs on</th>
+  </tr>
+  <tr>
+    <td><img src="screenshots/tabs-separate.webp" alt="The active tab is separate from the toolbar" width="400"></td>
+    <td><img src="screenshots/tabs-connected.webp" alt="The active tab is connected to the toolbar" width="400"></td>
+  </tr>
+</table>
+
+### Themes
+
+| Patch | What it does |
+| --- | --- |
+| [`oled-theme`](patches/oled-theme.patch) | Adds a pure black theme for OLED screens. Pick **OLED black** in the menu under **Customize Phermium**, in dark mode |
+| [`theme-active-tab`](patches/theme-active-tab.patch) | Lets themes color the active tab |
+| [`theme-colors`](patches/theme-colors.patch) | Lets themes color the address bar, menus and shortcuts. Menus and the open address bar get an outline |
+| [`theme-tabs`](patches/theme-tabs.patch) | Lets themes color the background and outline of tabs, the new tab button and the page |
+
+<details>
+<summary>Theme keys</summary>
 
 Themes can use these keys in `colors`, in addition to Chromium's:
 
@@ -46,21 +88,35 @@ Themes can use these keys in `colors`, in addition to Chromium's:
 | `ntp_shortcut_background` | Shortcuts on the new tab page |
 
 For a tab or button that is only an outline, give it the background color of what
-is behind it.
+is behind it:
 
-## How it works
+<img src="screenshots/outline-theme.webp" alt="A theme that marks the active tab with an outline" width="500">
 
-`apply.py` changes a checkout of
-[helium-linux](https://github.com/imputnet/helium-linux) before it is built:
+</details>
 
-- `helium_version.txt`: the release to build
-- `drop.txt`: patches of Helium to leave out
-- `patches/`: patches to apply after Helium's
-- `flags.gn`: GN flags to override
-- `brand.py`: renames the browser and puts in the files from `icon/`
+### Branding
 
-The build runs on GitHub's standard runners, split over several jobs.
+| Patch | What it does |
+| --- | --- |
+| [`branding`](patches/branding.patch), [`brand.py`](brand.py) | Own name, icon and profile folder (`~/.config/phermium`), so it can be installed next to Helium. Doesn't send crash reports to Helium |
+
+Helium's services, partners and terms keep their name, because they are still
+Helium's.
+
+## Building
+
+`apply.py` adds the changes to a checkout of
+[helium-linux](https://github.com/imputnet/helium-linux), at the release in
+[`helium_version.txt`](helium_version.txt):
+
+```sh
+git clone --recurse-submodules -b "$(cat helium_version.txt)" https://github.com/imputnet/helium-linux
+python apply.py helium-linux
+cd helium-linux && scripts/docker-build.sh
+```
+
+The [workflow](.github/workflows/build.yml) does the same on GitHub's runners.
 
 ## License
 
-GPL-3.0, like Helium.
+[GPL-3.0](LICENSE), like Helium.
