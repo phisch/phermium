@@ -117,6 +117,10 @@ cd helium-linux && scripts/docker-build.sh
 
 The [workflow](.github/workflows/build.yml) does the same on GitHub's runners.
 
+## AI disclosure
+
+Phermium was made with the help of AI. This doesn't refer to Helium itself.
+
 ## License
 
 [GPL-3.0](LICENSE), like Helium.
