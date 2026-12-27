@@ -1,0 +1,188 @@
+# Vertical layout: even toolbar spacing, address bar in line with the page, complete page outline
+
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -3087,6 +3087,7 @@
+     "//chrome/browser/ui/views/infobars",
+     "//chrome/browser/ui/views/side_panel",
+     "//chrome/browser/ui/views/tabs/organizer",
++    "//chrome/browser/ui/views/toolbar",
+     "//ui/base:features",
+     "//ui/compositor",
+   ]
+--- a/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_tabbed_layout_impl.cc
+@@ -52,6 +52,7 @@
+ #include "chrome/browser/ui/views/tabs/organizer/layout_constants.h"
+ #include "chrome/browser/ui/views/tabs/organizer/organizer_panel_host.h"
+ #include "chrome/browser/ui/views/tabs/organizer/organizer_tray_view.h"
++#include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/compositor/layer.h"
+ #include "ui/gfx/geometry/insets.h"
+@@ -468,6 +469,11 @@
+ }
+ 
+ int BrowserViewTabbedLayoutImpl::GetVerticalTabStripContentOverlap() const {
++  // The overlap would hide the leading edge of the contents outline.
++  if (views().multi_contents_view->ShouldUseRoundedFrame() ||
++      delegate().IsActiveTabSplit()) {
++    return 0;
++  }
+ #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+   // On fractional display scaling (e.g. 1.25x, 1.5x), overlap the content area
+   // by 1 DIP over the vertical tab strip border to prevent subpixel seams.
+@@ -1025,6 +1031,7 @@
+   const VerticalTabStripAnimation& vertical_tab_strip_animation =
+       layout_data_->vertical_tab_strip_animation;
+   gfx::Rect vertical_tab_strip_bounds;
++  int toolbar_leading_column_width = 0;
+   if (IsParentedTo(views().vertical_tab_strip_region_view,
+                    views().browser_view)) {
+     if (layout_data_->tab_strip_type == TabStripType::kVertical) {
+@@ -1116,6 +1123,9 @@
+                                  GetVerticalTabStripContentOverlap();
+         params.InsetHorizontal(inset_amount,
+                                /*leading=*/!vertical_right_aligned);
++        if (!vertical_right_aligned) {
++          toolbar_leading_column_width = inset_amount;
++        }
+       }
+ 
+       // Let the vertical tab strip animate out over the content.
+@@ -1139,6 +1149,11 @@
+                         zen.ShouldLayoutVerticalTabStrip());
+   }
+ 
++  if (auto* const toolbar =
++          views::AsViewClass<ToolbarView>(views().toolbar.get())) {
++    toolbar->SetLeadingColumnWidth(toolbar_leading_column_width);
++  }
++
+   if (IsParentedTo(views().vertical_tab_strip_background_blur_backdrop,
+                    views().browser_view)) {
+     layout.AddChild(
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.cc
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.cc
+@@ -346,15 +346,29 @@
+       base::RepeatingCallback<gfx::Rect(gfx::Rect, int)>;
+ 
+   CenteredLocationBarLayout(views::View* location_bar,
++                            views::View* collapse_button,
+                             GetCenteredBoundsCallback callback,
+                             base::RepeatingCallback<bool()> is_compact)
+       : ResponsiveToolbarLayout(std::move(is_compact)),
+         location_bar_(location_bar),
++        collapse_button_(collapse_button),
+         callback_(std::move(callback)) {}
+ 
+   ~CenteredLocationBarLayout() override = default;
+ 
++  void set_leading_column_width(int width) { leading_column_width_ = width; }
++
+  protected:
++  views::ProposedLayout CalculateProposedLayout(
++      const views::SizeBounds& bounds) const override {
++    views::ProposedLayout layout =
++        ResponsiveToolbarLayout::CalculateProposedLayout(bounds);
++    if (bounds.width().is_bounded()) {
++      AlignWithLeadingColumn(layout);
++    }
++    return layout;
++  }
++
+   void LayoutImpl() override {
+     views::ProposedLayout layout = GetProposedLayout(host_view()->size());
+     views::ChildLayout* const location_bar_layout =
+@@ -367,8 +381,32 @@
+   }
+ 
+  private:
++  // Moves the location bar, and the buttons between it and the collapse button,
++  // to the end of the leading column.
++  void AlignWithLeadingColumn(views::ProposedLayout& layout) const {
++    views::ChildLayout* const location_bar = layout.GetLayoutFor(location_bar_);
++    if (!location_bar || !location_bar->visible) {
++      return;
++    }
++    const int old_x = location_bar->bounds.x();
++    const int offset = leading_column_width_ - old_x;
++    if (offset <= 0 || location_bar->bounds.width() - offset <
++                           location_bar_->GetMinimumSize().width()) {
++      return;
++    }
++    for (auto& child : layout.child_layouts) {
++      if (child.visible && child.child_view != collapse_button_ &&
++          child.bounds.x() < old_x) {
++        child.bounds.Offset(offset, 0);
++      }
++    }
++    location_bar->bounds.Inset(gfx::Insets().set_left(offset));
++  }
++
+   const raw_ptr<views::View> location_bar_;
++  const raw_ptr<views::View> collapse_button_;
+   GetCenteredBoundsCallback callback_;
++  int leading_column_width_ = 0;
+ };
+ 
+ }  // namespace
+@@ -1873,7 +1911,7 @@
+ 
+   layout_manager_ =
+       SetLayoutManager(std::make_unique<CenteredLocationBarLayout>(
+-          location_bar_view_,
++          location_bar_view_, vertical_tabs_collapse_button_,
+           base::BindRepeating(&ToolbarView::GetCenteredLocationBarBounds,
+                               base::Unretained(this)),
+           base::BindRepeating(&ToolbarView::IsCompactLayout,
+@@ -2015,6 +2053,10 @@
+ 
+   gfx::Insets interior_margin =
+       GetLayoutInsets(LayoutInset::TOOLBAR_INTERIOR_MARGIN);
++  if (IsVerticalLayout()) {
++    interior_margin.set_top_bottom(interior_margin.top() * 2,
++                                   interior_margin.bottom() * 2);
++  }
+ 
+   if (app_menu_button_) {
+     const bool expanded = app_menu_button_->IsLabelPresentAndVisible();
+@@ -2217,6 +2259,17 @@
+   }
+ }
+ 
++void ToolbarView::SetLeadingColumnWidth(int width) {
++  if (leading_column_width_ == width || !layout_manager_) {
++    return;
++  }
++  leading_column_width_ = width;
++  static_cast<CenteredLocationBarLayout*>(layout_manager_.get())
++      ->set_leading_column_width(width);
++  // This is called during BrowserView layout, so avoid a layout loop.
++  InvalidateLayout(/*avoid_propagate_during_layout=*/true);
++}
++
+ bool ToolbarView::IsCompactLayout() const {
+   auto* controller =
+       HeliumLayoutStateController::From(browser_view_->browser());
+--- a/chrome/browser/ui/views/toolbar/toolbar_view.h
++++ b/chrome/browser/ui/views/toolbar/toolbar_view.h
+@@ -185,6 +185,10 @@
+   // Updates the toolbar for the current browser layout.
+   void UpdateToolbarLayout();
+ 
++  // Sets the width of the vertical tab strip that the location bar lines up
++  // with, or 0 if there is none.
++  void SetLeadingColumnWidth(int width);
++
+   // Attaches the tab strip region view when compact layout is enabled.
+   void AttachTabStripRegionView(TabStripRegionView* view);
+ 
+@@ -503,6 +507,7 @@
+       scoped_unowned_user_data_;
+ 
+   raw_ptr<views::FlexLayout> layout_manager_ = nullptr;
++  int leading_column_width_ = 0;
+ 
+   AppMenuIconController app_menu_icon_controller_;
+ 
