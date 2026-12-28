@@ -2,7 +2,7 @@
   <img src="icon/radium.svg" alt="" width="112">
   <h1>Radium</h1>
   <p>An opinionated build of <a href="https://github.com/imputnet/helium">Helium</a> with visual patches and Chromecast support.</p>
-  <img src="screenshots/radium.webp" alt="Radium with vertical tabs and the OLED black theme" width="800">
+  <img src="screenshots/radium.webp" alt="Radium with the light, dark and OLED black theme" width="800">
 </div>
 
 ## All credit goes to Helium
