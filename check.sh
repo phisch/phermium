@@ -34,4 +34,4 @@ else
     fi
 fi
 
-run gh workflow run build.yml --ref main
+run gh workflow run build.yml --ref main -f machine="${BUILD_ON:-github}"

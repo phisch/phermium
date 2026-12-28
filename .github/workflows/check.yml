@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
+      # github or tower, a variable in the repository's settings
+      BUILD_ON: ${{ vars.BUILD_ON || 'github' }}
     steps:
       - uses: actions/checkout@v4
         with:

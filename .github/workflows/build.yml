@@ -7,6 +7,11 @@ on:
         description: Publish a release when the build is done
         type: boolean
         default: true
+      machine:
+        description: Where to build
+        type: choice
+        options: [github, tower]
+        default: github
 
 permissions:
   contents: read
@@ -14,12 +19,8 @@ permissions:
 concurrency: build
 
 jobs:
-  prepare:
+  version:
     runs-on: ubuntu-24.04
-    env:
-      ARCH: x86_64
-      # Keeps exact file times, otherwise every part starts over
-      TAR_OPTIONS: --format=posix
     outputs:
       version: ${{ steps.version.outputs.version }}
       revision: ${{ steps.version.outputs.revision }}
@@ -38,10 +39,62 @@ jobs:
             | sed -n "s/^${version//./\\.}-\([0-9]*\)$/\1/p" | sort -n | tail -1)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "revision=$((${last:-0} + 1))" >> "$GITHUB_OUTPUT"
+
+  tower:
+    needs: version
+    if: inputs.machine == 'tower'
+    runs-on: desktop
+    # A paused build keeps counting
+    timeout-minutes: 4320
+    steps:
+      # Left behind if the last build was cut off
+      - run: docker rm -f radium-build || true; rm -rf helium
       - uses: actions/checkout@v4
         with:
           repository: imputnet/helium-linux
-          ref: ${{ steps.version.outputs.version }}
+          ref: ${{ needs.version.outputs.version }}
+          submodules: true
+          path: helium
+      - uses: actions/checkout@v4
+        with:
+          path: radium
+      - run: python3 radium/apply.py helium ${{ needs.version.outputs.revision }}
+      - run: docker build -t radium-build -f helium/docker/build.Dockerfile helium/docker
+      # The compiler cache stays for the next build
+      - run: |
+          mkdir -p cache
+          chown -R 1000:1000 helium cache
+          docker run --rm --init --name radium-build \
+            -v "$PWD/helium:/repo" -v "$PWD/cache:/cache" \
+            -e ARCH=x86_64 -e SCCACHE_DIR=/cache -e SCCACHE_CACHE_SIZE=60G \
+            radium-build bash scripts/build.sh --pgo
+      - run: bash package/docker-package.sh
+        working-directory: helium
+      - uses: actions/upload-artifact@v4
+        with:
+          name: radium-browser-${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
+          path: |
+            helium/build/release/*_linux.tar.xz
+            helium/build/release/*.AppImage
+            helium/build/release/*.AppImage.zsync
+          if-no-files-found: error
+          compression-level: 0
+      - if: always()
+        run: docker rm -f radium-build || true; rm -rf helium
+
+  prepare:
+    needs: version
+    if: inputs.machine != 'tower'
+    runs-on: ubuntu-24.04
+    env:
+      ARCH: x86_64
+      # Keeps exact file times, otherwise every part starts over
+      TAR_OPTIONS: --format=posix
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: imputnet/helium-linux
+          ref: ${{ needs.version.outputs.version }}
           submodules: true
       - uses: actions/checkout@v4
         with:
@@ -67,77 +120,77 @@ jobs:
         run: df -h /
 
   part_01:
-    needs: prepare
+    needs: [version, prepare]
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   part_02:
-    needs: [prepare, part_01]
+    needs: [version, part_01]
     if: needs.part_01.outputs.status == 'running'
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   part_03:
-    needs: [prepare, part_02]
+    needs: [version, part_02]
     if: needs.part_02.outputs.status == 'running'
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   part_04:
-    needs: [prepare, part_03]
+    needs: [version, part_03]
     if: needs.part_03.outputs.status == 'running'
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   part_05:
-    needs: [prepare, part_04]
+    needs: [version, part_04]
     if: needs.part_04.outputs.status == 'running'
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   part_06:
-    needs: [prepare, part_05]
+    needs: [version, part_05]
     if: needs.part_05.outputs.status == 'running'
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   part_07:
-    needs: [prepare, part_06]
+    needs: [version, part_06]
     if: needs.part_06.outputs.status == 'running'
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   part_08:
-    needs: [prepare, part_07]
+    needs: [version, part_07]
     if: needs.part_07.outputs.status == 'running'
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   part_09:
-    needs: [prepare, part_08]
+    needs: [version, part_08]
     if: needs.part_08.outputs.status == 'running'
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
 
   part_10:
-    needs: [prepare, part_09]
+    needs: [version, part_09]
     if: needs.part_09.outputs.status == 'running'
     uses: ./.github/workflows/part.yml
     with:
-      version: ${{ needs.prepare.outputs.version }}
+      version: ${{ needs.version.outputs.version }}
       final: true
 
   package:
-    needs: [prepare, part_10]
+    needs: [version, prepare, part_10]
     if: >-
       ${{ !cancelled() && !failure() && needs.prepare.result == 'success'
       && contains(fromJSON('["success", "skipped"]'), needs.part_10.result) }}
@@ -150,12 +203,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: imputnet/helium-linux
-          ref: ${{ needs.prepare.outputs.version }}
+          ref: ${{ needs.version.outputs.version }}
           submodules: true
       - uses: actions/checkout@v4
         with:
           path: radium
-      - run: python3 radium/apply.py . ${{ needs.prepare.outputs.revision }}
+      - run: python3 radium/apply.py . ${{ needs.version.outputs.revision }}
       - run: bash radium/free-space.sh
       - uses: docker/setup-buildx-action@v3
       - uses: actions/download-artifact@v4
@@ -166,23 +219,34 @@ jobs:
       - run: bash package/docker-package.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: radium-browser-${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.revision }}
+          name: radium-browser-${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
           path: |
             build/release/*_linux.tar.xz
             build/release/*.AppImage
             build/release/*.AppImage.zsync
           if-no-files-found: error
           compression-level: 0
-      - run: bash radium/smoke-test.sh build/release/*_linux.tar.xz
+
+  test:
+    needs: [version, tower, package]
+    if: ${{ !cancelled() && (needs.tower.result == 'success' || needs.package.result == 'success') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: radium-browser-${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
+          path: files
+      - run: bash smoke-test.sh files/*_linux.tar.xz
 
   release:
-    needs: [prepare, package]
-    if: ${{ !cancelled() && needs.package.result == 'success' && inputs.release }}
+    needs: [version, test]
+    if: ${{ !cancelled() && needs.test.result == 'success' && inputs.release }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
-      TAG: ${{ needs.prepare.outputs.version }}-${{ needs.prepare.outputs.revision }}
+      TAG: ${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -197,7 +261,7 @@ jobs:
 
   # Opens an issue when a build fails, and closes it once one works
   report:
-    needs: [prepare, package, release]
+    needs: [test, release]
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
@@ -211,7 +275,7 @@ jobs:
       - run: |
           issue=$(gh issue list --author "github-actions[bot]" --state open --json number,title \
             --jq "map(select(.title == \"$TITLE\")) | .[0].number // empty")
-          if [ "${{ needs.package.result == 'success' && needs.release.result != 'failure' }}" = true ]; then
+          if [ "${{ needs.test.result == 'success' && needs.release.result != 'failure' }}" = true ]; then
             [ -z "$issue" ] || gh issue close "$issue" --comment "Works again: $RUN"
           elif [ -n "$issue" ]; then
             gh issue comment "$issue" --body "Failed again: $RUN"
