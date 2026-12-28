@@ -104,11 +104,13 @@ def resources(helium):
         file.write("branding/onboarding_browser.avif components/helium_onboarding/node_modules/nonfree-icons/browsers/helium.avif\n")
 
 
-def package(platform):
+def package(platform, revision):
     replace(platform / "package/helium.desktop",
             ("Name=Helium", "Name=Radium"), ("Exec=helium", "Exec=radium-browser"), ("Icon=helium", "Icon=radium-browser"))
     replace(platform / "scripts/package.sh",
             ('_app_name="helium"', '_app_name="radium-browser"'),
+            ("--print)", f"--print)-{revision}"),
+            ("|imputnet|helium-linux|", "|phisch|radium-browser|"),
             ('helium.desktop" "$_tarball_dir"', 'helium.desktop" "$_tarball_dir/radium-browser.desktop"'),
             ('helium.desktop" "$_app_dir"', 'helium.desktop" "$_app_dir/radium-browser.desktop"'),
             ('"$_tarball_dir/helium-wrapper"', '"$_tarball_dir/radium-browser-wrapper"'),
@@ -117,9 +119,9 @@ def package(platform):
             ('APPIMAGETOOL_APP_NAME="Helium"', 'APPIMAGETOOL_APP_NAME="Radium"'))
 
 
-def brand(platform):
+def brand(platform, revision):
     helium = platform / "helium-chromium"
     strings(helium)
     translations(helium)
     resources(helium)
-    package(platform)
+    package(platform, revision)

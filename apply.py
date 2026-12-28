@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Applies the Radium changes to a helium-linux checkout, before it is built."""
+"""Applies the Radium changes to a helium-linux checkout, before it is built.
+
+apply.py <checkout> [revision]: the revision is only part of the file names of a release.
+"""
 
 import shutil
 import sys
@@ -36,7 +39,7 @@ def main():
     flags |= dict(line.split("=", 1) for line in lines(ROOT / "flags.gn"))
     flags_path.write_text("".join(f"{k}={v}\n" for k, v in flags.items()))
 
-    brand(Path(sys.argv[1]))
+    brand(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) > 2 else "1")
 
 
 if __name__ == "__main__":
