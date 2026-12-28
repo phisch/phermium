@@ -60,14 +60,14 @@ jobs:
           path: radium
       - run: radium/apply.sh helium ${{ needs.version.outputs.revision }}
       - run: docker build -t radium-build -f helium/docker/build.Dockerfile helium/docker
+      - run: docker build -t radium-build-ccache - < radium/ccache.Dockerfile
       # The compiler cache stays for the next build
       - run: |
-          mkdir -p cache
-          chown -R 1000:1000 helium cache
+          mkdir -p ccache
+          chown -R 1000:1000 helium ccache
           docker run --rm --init --name radium-build \
-            -v "$PWD/helium:/repo" -v "$PWD/cache:/cache" \
-            -e ARCH=x86_64 -e SCCACHE_DIR=/cache -e SCCACHE_CACHE_SIZE=60G \
-            radium-build bash scripts/build.sh --pgo
+            -v "$PWD/helium:/repo" -v "$PWD/ccache:/ccache" -e ARCH=x86_64 \
+            radium-build-ccache bash -c "ccache -z && scripts/build.sh --pgo && ccache -s"
       - run: bash package/docker-package.sh
         working-directory: helium
       - uses: actions/upload-artifact@v4
