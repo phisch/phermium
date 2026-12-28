@@ -99,20 +99,20 @@ is behind it:
 
 | Patch | What it does |
 | --- | --- |
-| [`branding`](patches/branding.patch), [`brand.py`](brand.py) | Own name, icon and profile folder (`~/.config/radium-browser`), so it can be installed next to Helium. Doesn't send crash reports to Helium |
+| [`branding`](patches/branding.patch), [`brand.sh`](brand.sh) | Own name, icon and profile folder (`~/.config/radium-browser`), so it can be installed next to Helium. Doesn't send crash reports to Helium |
 
 Helium's services, partners and terms keep their name, because they are still
 Helium's.
 
 ## Building
 
-`apply.py` adds the changes to a checkout of
+`apply.sh` adds the changes to a checkout of
 [helium-linux](https://github.com/imputnet/helium-linux), at the release in
 [`helium_version.txt`](helium_version.txt):
 
 ```sh
 git clone --recurse-submodules -b "$(cat helium_version.txt)" https://github.com/imputnet/helium-linux
-python apply.py helium-linux
+./apply.sh helium-linux
 cd helium-linux && scripts/docker-build.sh
 ```
 

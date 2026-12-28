@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: radium
-      - run: python3 radium/apply.py helium ${{ needs.version.outputs.revision }}
+      - run: radium/apply.sh helium ${{ needs.version.outputs.revision }}
       - run: docker build -t radium-build -f helium/docker/build.Dockerfile helium/docker
       # The compiler cache stays for the next build
       - run: |
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: radium
-      - run: python3 radium/apply.py .
+      - run: radium/apply.sh .
       - run: bash radium/free-space.sh
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v5
@@ -208,7 +208,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: radium
-      - run: python3 radium/apply.py . ${{ needs.version.outputs.revision }}
+      - run: radium/apply.sh . ${{ needs.version.outputs.revision }}
       - run: bash radium/free-space.sh
       - uses: docker/setup-buildx-action@v3
       - uses: actions/download-artifact@v4
