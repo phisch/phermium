@@ -259,9 +259,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./release.sh "$TAG" files
 
+  aur:
+    needs: [version, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    uses: ./.github/workflows/aur.yml
+    with:
+      tag: ${{ needs.version.outputs.version }}-${{ needs.version.outputs.revision }}
+    secrets:
+      AUR_KEY: ${{ secrets.AUR_KEY }}
+
   # Opens an issue when a build fails, and closes it once one works
   report:
-    needs: [test, release]
+    needs: [test, release, aur]
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
@@ -275,7 +284,7 @@ jobs:
       - run: |
           issue=$(gh issue list --author "github-actions[bot]" --state open --json number,title \
             --jq "map(select(.title == \"$TITLE\")) | .[0].number // empty")
-          if [ "${{ needs.test.result == 'success' && needs.release.result != 'failure' }}" = true ]; then
+          if [ "${{ needs.test.result == 'success' && needs.release.result != 'failure' && needs.aur.result != 'failure' }}" = true ]; then
             [ -z "$issue" ] || gh issue close "$issue" --comment "Works again: $RUN"
           elif [ -n "$issue" ]; then
             gh issue comment "$issue" --body "Failed again: $RUN"

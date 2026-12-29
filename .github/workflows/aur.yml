@@ -1,0 +1,32 @@
+name: publish to the AUR
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to publish
+        required: true
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      AUR_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: aur
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          AUR_KEY: ${{ secrets.AUR_KEY }}
+          TAG: ${{ inputs.tag }}
+        run: aur/publish.sh "$TAG"

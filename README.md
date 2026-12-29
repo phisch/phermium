@@ -15,8 +15,9 @@ it up to date. If you like this, [use and support Helium](https://helium.compute
 Radium isn't affiliated with Helium. Please report issues with it
 [here](https://github.com/phisch/radium-browser/issues), not to them.
 
-It's made for Linux x86_64. [Download](https://github.com/phisch/radium-browser/releases/latest) it as an
-AppImage or a tarball.
+It's made for Linux x86_64. Install
+[`radium-browser-bin`](https://aur.archlinux.org/packages/radium-browser-bin) from the AUR, or
+[download](https://github.com/phisch/radium-browser/releases/latest) an AppImage or a tarball.
 
 ## Patches
 
