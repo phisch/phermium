@@ -45,6 +45,11 @@ replace "$helium/utils/name_substitution_utils.py" \
 
 sed -i '/before_after = \[/,/\]/ { s|helium://|radium://|g; s/Helium/Radium/g }' "$helium/utils/name_substitution.py"
 
+# Texts in the code, like the button on the Chrome Web Store. Comments stay.
+find "$helium/chromium" -type f \( -name '*.cc' -o -name '*.h' -o -name '*.js' -o -name '*.ts' -o -name '*.html' \) -print0 |
+    name=${name/'[ -]('/'["\s-]+('} xargs -0 perl -0pi -e \
+        's{^\s*(?://|/?\*).*$(*SKIP)(*F)|$ENV{name}(?!["\s]+flag\b)}{Radium}mg'
+
 ### Translations
 
 # translate <file> <filter>: for every message that isn't kept
